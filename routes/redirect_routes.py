@@ -11,10 +11,10 @@ import time
 from random import randrange
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import RedirectResponse, Response
 
-from dependencies import ClickSink, GeoIP, UrlSvc
+from dependencies import ClickSink, GeoIP, Settings, UrlSvc
 from errors import (
     BlockedUrlError,
     ExpiredRedirectError,
@@ -28,6 +28,7 @@ from infrastructure.logging import get_logger, should_sample
 from infrastructure.templates import templates
 from middleware.error_handler import REDIRECT_EDGE_INTERCEPTED_STATUSES
 from middleware.rate_limiter import Limits, limiter
+from routes.api_v1.qr import qr_image_response
 from schemas.enums.domain_status import DomainStatus
 from schemas.models.url import SchemaVersion
 from services.click.bot_detection import should_block_bot, wants_preview
@@ -156,6 +157,25 @@ def _error_page(
         status_code=status,
         headers={"X-Error-Code": slug} if slug is not None else None,
     )
+
+
+@router.get("/{alias}.qr", include_in_schema=False)
+@limiter.limit(Limits.QR_IMAGE)
+async def redirect_alias_qr(
+    alias: str,
+    request: Request,
+    url_service: UrlSvc,
+    settings: Settings,
+    size: int = Query(512, ge=64, le=1000),
+) -> Response:
+    """Friendly QR image URL on the main domain (Rebrandly's .qr trick).
+
+    Registered above the catch-all so the literal suffix wins; aliases are
+    alphanumeric or emoji-only, so the dot is unambiguous. Custom-tenant
+    hosts never reach here (the tenant allowlist stops at /{alias}), which
+    keeps .qr spoo.me-only like the + stats suffix.
+    """
+    return await qr_image_response(request, url_service, settings, alias, size)
 
 
 @router.api_route("/{short_code}", methods=["GET", "HEAD"], include_in_schema=False)

@@ -215,6 +215,11 @@ class ExpiredRedirectError(GoneError):
         self.redirect_url = redirect_url
 
 
+class QrServiceError(AppError):
+    status_code = 503
+    error_code = "qr_service_unavailable"
+
+
 class RateLimitError(AppError):
     status_code = 429
     error_code = "rate_limit_exceeded"

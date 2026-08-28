@@ -19,6 +19,7 @@ from routes.api_v1 import (
     plans,
     public_preview,
     public_stats,
+    qr,
     reports,
     shorten,
     stats,
@@ -48,5 +49,6 @@ router.include_router(me.router)
 router.include_router(plans.router)
 router.include_router(billing.router)
 router.include_router(public_preview.router)
+router.include_router(qr.router)
 router.include_router(reports.router)
 router.include_router(webhooks.router)

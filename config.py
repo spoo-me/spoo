@@ -788,6 +788,8 @@ class AppSettings(BaseSettings):
     clarity_id: str = ""
 
     # External service URLs
+    # Internal qr renderer (compose service `qr` on the shared network).
+    qr_service_url: str = "http://qr:8080"
     contact_webhook: str = ""
     url_report_webhook: str = ""
     hcaptcha_secret: str = ""

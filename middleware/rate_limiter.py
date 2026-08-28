@@ -187,6 +187,10 @@ class Limits:
     # gets its own bounded budget instead of riding the anon API tier.
     PUBLIC_PREVIEW = "30 per minute; 2000 per day"
 
+    # Public qr image (/{alias}.qr and /api/v1/qr/{alias}). Same oracle
+    # reasoning as PUBLIC_PREVIEW, plus each miss costs an upstream render.
+    QR_IMAGE = "30 per minute; 2000 per day"
+
     # Public per-link stats (the /stats/{code} wire). Two reasons this
     # gets its own budget instead of riding the generic API tier: every
     # anonymous hit can run a 90-day $facet aggregation over a hot link's
