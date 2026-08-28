@@ -34,6 +34,7 @@ class StatsDimension(str, Enum):
     CITY = "city"
     REFERRER = "referrer"
     SHORT_CODE = "short_code"
+    TRIGGER = "trigger"
     # Filter-only — never a group-by dimension (short_code already buckets
     # by link identity on the wire).
     URL_ID = "url_id"
@@ -79,6 +80,7 @@ ALLOWED_FILTERS = frozenset(
         StatsDimension.CITY,
         StatsDimension.REFERRER,
         StatsDimension.SHORT_CODE,
+        StatsDimension.TRIGGER,
         StatsDimension.URL_ID,
         StatsDimension.UTM_SOURCE,
         StatsDimension.UTM_MEDIUM,

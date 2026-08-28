@@ -46,6 +46,9 @@ _UTM_MAX_LEN = 100
 _DESTINATION_MAX_LEN = 2048
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
+# The known ways a click can arrive; unknown values clamp to "link".
+_TRIGGERS = frozenset({"link", "qr"})
+
 
 class ClickEvent(BaseModel):
     """Immutable fact: a redirect was served and its click should be tracked."""
@@ -78,6 +81,9 @@ class ClickEvent(BaseModel):
     # The exact URL in the Location header the visitor got, after geo and
     # A/B selection. None when no redirect was served or it is unknown.
     destination: str | None = None
+    # How the click arrived ("link" | "qr"). Default keeps pre-existing
+    # stream payloads decodable.
+    trigger: str = "link"
     redirect_ms: int
     # Same id on the live stream row and the stored click, so the live
     # page can merge the two. Edge clicks use the cf-ray.
@@ -98,6 +104,11 @@ class ClickEvent(BaseModel):
     @classmethod
     def _cap_destination(cls, value: str | None) -> str | None:
         return value[:_DESTINATION_MAX_LEN] if value else None
+
+    @field_validator("trigger")
+    @classmethod
+    def _clamp_trigger(cls, value: str) -> str:
+        return value if value in _TRIGGERS else "link"
 
     @field_validator("url")
     @classmethod

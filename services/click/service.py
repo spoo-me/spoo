@@ -47,6 +47,7 @@ class ClickService:
         variant_index: int | None = None,
         click_id: str | None = None,
         destination: str | None = None,
+        trigger: str = "link",
     ) -> None:
         """
         Dispatch click tracking to the appropriate handler.
@@ -75,5 +76,6 @@ class ClickService:
             variant_index=variant_index,
             click_id=click_id,
             destination=destination,
+            trigger=trigger,
         )
         await handler.handle(context)

@@ -314,6 +314,8 @@ async def redirect_url(
             utm_source=request.query_params.get("utm_source"),
             utm_medium=request.query_params.get("utm_medium"),
             utm_campaign=request.query_params.get("utm_campaign"),
+            # qr=1 is baked into every QR image the product renders.
+            trigger="qr" if request.query_params.get("qr") == "1" else "link",
             redirect_ms=int((time.perf_counter() - start_time) * 1000),
         )
         try:

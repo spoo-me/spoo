@@ -72,3 +72,6 @@ class ClickDoc(MongoBaseModel):
     def public_click_id(self) -> str:
         """Clicks stored before click_id existed are identified by their _id."""
         return self.click_id or str(self.id)
+
+    # How the click arrived ("link" | "qr"); pre-trigger docs read as "link".
+    trigger: str = "link"

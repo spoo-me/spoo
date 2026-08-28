@@ -671,6 +671,7 @@ def test_v2_wire_scopes_match_by_url_id_not_short_code():
         "country",
         "city",
         "referrer",
+        "trigger",
     ]
 
     # The $match is scoped by meta.url_id — never meta.short_code — so a

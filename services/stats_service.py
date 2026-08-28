@@ -82,6 +82,7 @@ _NULL_SENTINEL_FILTERS: dict[StatsDimension, str] = {
     StatsDimension.UTM_MEDIUM: "(none)",
     StatsDimension.UTM_CAMPAIGN: "(none)",
     StatsDimension.VARIANT: "(default)",
+    StatsDimension.TRIGGER: "link",
 }
 
 # Wire dimension → stored field, where the two differ.

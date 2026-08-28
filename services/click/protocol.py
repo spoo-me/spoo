@@ -32,6 +32,8 @@ class ClickContext:
     variant_index: int | None = None
     click_id: str | None = None
     destination: str | None = None
+    # How the click arrived ("link" | "qr"), clamped by ClickEvent.
+    trigger: str = "link"
 
 
 class ClickHandler(Protocol):

@@ -34,4 +34,5 @@ class InlineSink:
             clicked_at=event.enqueued_at,
             click_id=event.click_id,
             destination=event.destination,
+            trigger=event.trigger,
         )

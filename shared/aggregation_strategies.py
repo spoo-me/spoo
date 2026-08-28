@@ -289,6 +289,11 @@ class AggregationStrategyFactory:
         "variant": lambda: FieldAggregationStrategy(
             "$variant_index", "variant", 50, default="(default)", transform_fn=str
         ),
+        # default folds clicks recorded before trigger tracking into "link",
+        # which is what they were.
+        "trigger": lambda: FieldAggregationStrategy(
+            "$trigger", "trigger", 10, default="link"
+        ),
     }
 
     @classmethod

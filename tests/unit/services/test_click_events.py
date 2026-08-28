@@ -225,3 +225,27 @@ class TestUtmSanitization:
         assert restored.utm_source is None
         assert restored.utm_medium is None
         assert restored.utm_campaign is None
+
+
+class TestTriggerClamping:
+    """trigger is visitor-controlled (a query param) — clamp structurally."""
+
+    def test_default_is_link(self):
+        assert make_event().trigger == "link"
+
+    def test_qr_round_trips_through_stream(self):
+        restored = from_stream_fields(to_stream_fields(make_event(trigger="qr")))
+        assert restored.trigger == "qr"
+
+    def test_unknown_value_clamps_to_link(self):
+        assert make_event(trigger="banana").trigger == "link"
+
+    def test_pre_trigger_stream_payload_still_parses(self):
+        import json as _json
+
+        fields = to_stream_fields(make_event())
+        data = _json.loads(fields[STREAM_FIELD_DATA])
+        data.pop("trigger", None)
+        fields[STREAM_FIELD_DATA] = _json.dumps(data)
+
+        assert from_stream_fields(fields).trigger == "link"

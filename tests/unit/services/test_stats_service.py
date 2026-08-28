@@ -522,6 +522,24 @@ class TestClickQueryBuilding:
         )
         assert q["device"] == {"$in": ["mobile", "tablet"]}
 
+    def test_plain_trigger_filter_added(self):
+        from services.stats_service import StatsService
+
+        q = StatsService._build_click_query(OWNER_ID, START, NOW, {"trigger": ["qr"]})
+        assert q["trigger"] == {"$in": ["qr"]}
+
+    def test_trigger_link_sentinel_matches_missing_field(self):
+        """Pre-trigger clicks have no trigger field but were link clicks,
+        so filtering by "link" must match them too."""
+        from services.stats_service import StatsService
+
+        q = StatsService._build_click_query(OWNER_ID, START, NOW, {"trigger": ["link"]})
+        assert q["$or"] == [
+            {"trigger": {"$in": ["link"]}},
+            {"trigger": {"$in": [None, ""]}},
+            {"trigger": {"$exists": False}},
+        ]
+
     def test_device_unknown_matches_stored_and_missing(self):
         """ "unknown" is BOTH a stored value (classifier fallback) and the
         sentinel for pre-device-tracking clicks — the filter must match

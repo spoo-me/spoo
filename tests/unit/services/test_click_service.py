@@ -160,6 +160,7 @@ def make_context(
     utm_campaign: str | None = None,
     variant_index: int | None = None,
     clicked_at: datetime = CLICK_TIME,
+    trigger: str = "link",
 ) -> ClickContext:
     return ClickContext(
         url_data=url_data,
@@ -175,6 +176,7 @@ def make_context(
         utm_campaign=utm_campaign,
         variant_index=variant_index,
         clicked_at=clicked_at,
+        trigger=trigger,
     )
 
 
@@ -345,6 +347,28 @@ class TestV2ClickHandler:
         assert doc["utm_source"] is None
         assert doc["utm_medium"] is None
         assert doc["utm_campaign"] is None
+
+    @pytest.mark.asyncio
+    async def test_trigger_recorded_in_click_doc(self):
+        d = make_deps()
+        handler = make_v2_handler(d.click_repo, d.url_repo, d.geoip, d.url_cache)
+        url_data = make_v2_cache()
+
+        await handler.handle(make_context(url_data, trigger="qr"))
+
+        doc = d.click_repo.insert.call_args[0][0]
+        assert doc["trigger"] == "qr"
+
+    @pytest.mark.asyncio
+    async def test_trigger_defaults_to_link(self):
+        d = make_deps()
+        handler = make_v2_handler(d.click_repo, d.url_repo, d.geoip, d.url_cache)
+        url_data = make_v2_cache()
+
+        await handler.handle(make_context(url_data))
+
+        doc = d.click_repo.insert.call_args[0][0]
+        assert doc["trigger"] == "link"
 
     @pytest.mark.asyncio
     async def test_meta_carries_domain_from_cache(self):

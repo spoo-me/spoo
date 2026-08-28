@@ -51,6 +51,7 @@ class TestStatsClickConsumer:
             destination=event.destination,
             clicked_at=event.enqueued_at,
             click_id=event.click_id,
+            trigger=event.trigger,
         )
 
     async def test_late_processing_keeps_the_click_time(self):

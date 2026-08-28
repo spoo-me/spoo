@@ -84,6 +84,13 @@ class TestStatsQuery:
         assert q.parsed_filters["device"] == ["mobile"]
         assert q.parsed_filters["utm_source"] == ["(none)"]
 
+    def test_trigger_accepted_in_group_by_and_filters_json(self):
+        q = StatsQuery.model_validate(
+            {"group_by": "trigger", "filters": json.dumps({"trigger": ["qr"]})}
+        )
+        assert q.parsed_group_by == ["trigger"]
+        assert q.parsed_filters["trigger"] == ["qr"]
+
     def test_comma_separated_metrics(self):
         assert StatsQuery.model_validate(
             {"metrics": "unique_clicks"}

@@ -126,6 +126,7 @@ class V2ClickHandler:
             variant_index=context.variant_index,
             click_id=context.click_id,
             destination=context.destination,
+            trigger=context.trigger,
         )
 
         await self._click_repo.insert(click_doc.to_mongo())
@@ -143,6 +144,7 @@ class V2ClickHandler:
                 browser=browser,
                 os=os_name,
                 device=device,
+                trigger=context.trigger,
                 is_bot=is_bot,
                 bot_name=bot_name,
                 referrer_domain=sanitized_referrer,
