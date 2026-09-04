@@ -34,6 +34,7 @@ from infrastructure.web_risk import (
 )
 from repositories.api_key_repository import ApiKeyRepository
 from repositories.app_grant_repository import AppGrantRepository
+from repositories.billing_event_repository import BillingEventRepository
 from repositories.blocked_domain_repository import BlockedDomainRepository
 from repositories.blocked_url_repository import BlockedUrlRepository
 from repositories.click_repository import ClickRepository
@@ -77,6 +78,12 @@ from services.auth.device import DeviceAuthService
 from services.auth.otp import OtpService
 from services.auth.password import PasswordService
 from services.auth.verification import EmailVerificationService
+from services.billing import (
+    BillingProvider,
+    BillingService,
+    NullBillingProvider,
+    PaddleProvider,
+)
 from services.bulk_url_service import BulkUrlService
 from services.cf_saas_backend import CfSaasBackend
 from services.click import ClickService, LegacyClickHandler, V2ClickHandler
@@ -323,6 +330,40 @@ def build_entitlement_service(
     )
 
 
+def build_billing_provider(settings: AppSettings, http_client) -> BillingProvider:
+    billing = settings.billing
+    if billing.provider == "paddle":
+        return PaddleProvider(
+            http_client,
+            api_key=billing.paddle_api_key,
+            webhook_secret=billing.paddle_webhook_secret,
+            env=billing.paddle_env,
+        )
+    return NullBillingProvider()
+
+
+def build_billing_service(
+    db,
+    settings: AppSettings,
+    redis_client,
+    *,
+    http_client,
+    entitlements: EntitlementService,
+    subscriptions: SubscriptionRepository,
+    users: UserRepository | None = None,
+) -> BillingService:
+    return BillingService(
+        build_billing_provider(settings, http_client),
+        entitlements,
+        subscriptions,
+        BillingEventRepository(db["billing_events"]),
+        redis_client,
+        settings.billing,
+        app_url=settings.app_url,
+        users=users,
+    )
+
+
 def build_account_erasure_service(
     db,
     settings: AppSettings,
@@ -424,6 +465,12 @@ def build_account_erasure_service(
         db, redis_client
     )
 
+    billing_provider = (
+        build_billing_provider(settings, http_client)
+        if settings.billing.provider == "paddle"
+        else None
+    )
+
     return AccountErasureService(
         user_repo=user_repo,
         url_service=url_service,
@@ -443,6 +490,7 @@ def build_account_erasure_service(
         subscription_repo=subscription_repo,
         override_repo=override_repo,
         entitlement_event_repo=ent_events,
+        billing_provider=billing_provider,
         r2_storage=r2_storage,
         posthog=build_posthog_eraser(settings, http_client),
         mailer=build_erasure_mailer(settings, http_client),
@@ -478,6 +526,15 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     _, ent_events, subscription_repo, override_repo = ent_store
     app.state.entitlement_service = build_entitlement_service(
         db, settings, redis_client, store=ent_store
+    )
+    app.state.billing_service = build_billing_service(
+        db,
+        settings,
+        redis_client,
+        http_client=http_client,
+        entitlements=app.state.entitlement_service,
+        subscriptions=subscription_repo,
+        users=user_repo,
     )
 
     # ── Infrastructure ───────────────────────────────────────────────────
@@ -1096,6 +1153,11 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         subscription_repo=subscription_repo,
         override_repo=override_repo,
         entitlement_event_repo=ent_events,
+        billing_provider=(
+            build_billing_provider(settings, http_client)
+            if settings.billing.provider == "paddle"
+            else None
+        ),
         r2_storage=r2_storage,
         posthog=build_posthog_eraser(settings, http_client),
         mailer=erasure_mailer,

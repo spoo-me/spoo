@@ -63,6 +63,7 @@ class TestEnsureIndexes:
             "subscriptions": subscriptions_col,
             "entitlement_overrides": overrides_col,
             "entitlement_events": ent_events_col,
+            "billing_events": AsyncMock(),
         }[name]
 
         # create_collection raises CollectionInvalid when collection already exists
@@ -73,6 +74,9 @@ class TestEnsureIndexes:
         # Check a few critical indexes
         users_col.create_index.assert_any_await([("email", 1)], unique=True)
         subscriptions_col.create_index.assert_any_await([("user_id", 1)], unique=True)
+        subscriptions_col.create_index.assert_any_await(
+            [("provider_ids.subscription_id", 1)], sparse=True
+        )
         overrides_col.create_index.assert_any_await(
             [("user_id", 1), ("key", 1)], unique=True
         )

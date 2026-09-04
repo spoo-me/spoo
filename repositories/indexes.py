@@ -191,6 +191,9 @@ async def ensure_indexes(
     # One per user; the status+date pairs are the lifecycle job's query shape.
     subscriptions_col = db["subscriptions"]
     await subscriptions_col.create_index([("user_id", 1)], unique=True)
+    await subscriptions_col.create_index(
+        [("provider_ids.subscription_id", 1)], sparse=True
+    )
     await subscriptions_col.create_index([("status", 1), ("current_period_end", 1)])
     await subscriptions_col.create_index([("status", 1), ("prepaid_until", 1)])
     await subscriptions_col.create_index([("status", 1), ("grace_until", 1)])
@@ -199,6 +202,10 @@ async def ensure_indexes(
     await overrides_col.create_index([("expires_at", 1)], sparse=True)
     ent_events_col = db["entitlement_events"]
     await ent_events_col.create_index([("user_id", 1), ("at", -1)])
+    # The dedupe: a webhook delivery is handled once because this insert
+    # either lands or raises DuplicateKeyError.
+    billing_events_col = db["billing_events"]
+    await billing_events_col.create_index([("event_id", 1)], unique=True)
 
     # ── reports ────────────────────────────────────────────────────────
     # One doc per reported (domain, code) — domain is null for the system
