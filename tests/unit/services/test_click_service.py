@@ -613,7 +613,7 @@ class TestLegacyClickHandler:
             )
 
         update_doc = d.legacy_repo.update.call_args[0][1]
-        assert "last-click" in update_doc["$set"]
+        assert "last-click" in update_doc["$max"]
         assert "last-click-browser" in update_doc["$set"]
         assert "last-click-os" in update_doc["$set"]
         assert "average_redirection_time" in update_doc["$set"]
@@ -624,7 +624,7 @@ class TestLegacyClickHandler:
         handler = make_legacy_handler(d.legacy_repo, d.emoji_repo, d.geoip)
         url_data = make_v1_cache(short_code="abcdef")
 
-        with patch("app.services.click.handlers.is_bot_request", return_value=False):
+        with patch("services.click.handlers.is_bot_request", return_value=False):
             await handler.handle(
                 make_context(url_data, short_code="abcdef", is_emoji=False)
             )
@@ -632,7 +632,7 @@ class TestLegacyClickHandler:
         update_doc = d.legacy_repo.update.call_args[0][1]
         assert update_doc["$inc"]["counter.2026-01-02"] == 1
         assert update_doc["$inc"]["unique_counter.2026-01-02"] == 1
-        assert update_doc["$set"]["last-click"] == "2026-01-02 23:58:30"
+        assert update_doc["$max"]["last-click"] == "2026-01-02 23:58:30"
 
     @pytest.mark.asyncio
     async def test_unique_click_counter_incremented(self):
