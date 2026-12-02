@@ -179,6 +179,7 @@ class V2ClickHandler:
             utm_medium=context.utm_medium,
             utm_campaign=context.utm_campaign,
             variant_index=context.variant_index,
+            click_id=context.click_id,
         )
 
         await self._click_repo.insert(click_doc.to_mongo())

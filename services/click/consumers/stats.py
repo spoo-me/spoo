@@ -51,6 +51,7 @@ class StatsClickConsumer:
                 utm_campaign=event.utm_campaign,
                 variant_index=event.variant_index,
                 clicked_at=event.enqueued_at,
+                click_id=event.click_id,
             )
         except ValidationError:
             log.info(

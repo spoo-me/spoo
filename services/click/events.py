@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 from typing import Any
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic import ValidationError as PydanticValidationError
@@ -74,6 +75,9 @@ class ClickEvent(BaseModel):
     utm_medium: str | None = None
     utm_campaign: str | None = None
     redirect_ms: int
+    # Same id on the live stream row and the stored click, so the live
+    # page can merge the two. Edge clicks use the cf-ray.
+    click_id: str = Field(default_factory=lambda: uuid4().hex)
     enqueued_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     @field_validator("utm_source", "utm_medium", "utm_campaign")

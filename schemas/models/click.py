@@ -63,3 +63,4 @@ class ClickDoc(MongoBaseModel):
     # Which ab_variants entry served this click; None = default destination
     # (and every click recorded before the field existed).
     variant_index: int | None = None
+    click_id: str | None = None
