@@ -735,6 +735,7 @@ class TestWebhookFlows:
             "until": None,
             "founding": True,
             "renews": True,
+            "kind": "recurring",
         }
 
         assert w.deliver("subscription_past_due").json()["outcome"] == "applied"

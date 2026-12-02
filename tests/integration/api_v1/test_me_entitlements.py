@@ -15,7 +15,7 @@ from dependencies import (
     get_feature_flag_service,
     require_jwt,
 )
-from schemas.models.subscription import SubscriptionStatus
+from schemas.models.subscription import SubscriptionKind, SubscriptionStatus
 from services.entitlements import Resolved, for_plan
 from services.features.catalog import Plan, int_features, plan_defaults
 
@@ -59,6 +59,7 @@ def test_free_shape():
         "until": None,
         "founding": False,
         "renews": False,
+        "kind": None,
     }
     assert body["features"]["geo_targeting"] == "locked"
     assert set(body["limits"]) == {f.key for f in int_features()}
@@ -95,6 +96,23 @@ def test_pro_in_grace_carries_status_date_and_live_usage():
     assert body["limits"]["custom_domains_max"] == {"max": 5, "used": 2}
     assert body["limits"]["webhook_endpoints_max"] == {"max": 10, "used": 3}
     assert body["limits"]["analytics_window_days"] == {"max": 730, "used": None}
+
+
+def test_plan_kind_is_serialized():
+    user = _make_user()
+    until = datetime(2027, 9, 1, tzinfo=timezone.utc)
+    resolved = Resolved(
+        plan=Plan.PRO,
+        status=SubscriptionStatus.ACTIVE,
+        until=until,
+        kind=SubscriptionKind.PREPAID,
+        values=plan_defaults(Plan.PRO),
+        version=2,
+    )
+    with TestClient(_app(user, resolved, enabled=set())) as client:
+        body = client.get("/api/v1/me/entitlements").json()
+    assert body["plan"]["kind"] == "prepaid"
+    assert body["plan"]["renews"] is False
 
 
 def test_version_header_is_set_from_the_dependency():

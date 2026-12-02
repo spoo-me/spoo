@@ -24,14 +24,14 @@ NOW = datetime(2026, 9, 4, 12, 0, tzinfo=timezone.utc)
 
 
 def _sub(status: SubscriptionStatus, **extra) -> SubscriptionDoc:
-    return SubscriptionDoc(
-        user_id=UID,
-        provider=SubscriptionProvider.PADDLE,
-        kind=SubscriptionKind.RECURRING,
-        status=status,
-        current_period_end=NOW + timedelta(days=10),
-        **extra,
-    )
+    fields = {
+        "user_id": UID,
+        "provider": SubscriptionProvider.PADDLE,
+        "kind": SubscriptionKind.RECURRING,
+        "status": status,
+        "current_period_end": NOW + timedelta(days=10),
+    } | extra
+    return SubscriptionDoc(**fields)
 
 
 def _service(*, sub=None, overrides=(), events=3, cached=None, selfhost=False):
@@ -107,6 +107,17 @@ class TestResolveFor:
         assert r.plan is Plan.PRO
         assert r.status is status
         assert r.values["geo_targeting"] is True
+
+    @pytest.mark.asyncio
+    async def test_kind_follows_the_subscription(self):
+        recurring, *_ = _service(sub=_sub(SubscriptionStatus.ACTIVE))
+        prepaid, *_ = _service(
+            sub=_sub(SubscriptionStatus.ACTIVE, kind=SubscriptionKind.PREPAID)
+        )
+        none, *_ = _service(sub=None)
+        assert (await recurring.resolve_for(UID)).kind is SubscriptionKind.RECURRING
+        assert (await prepaid.resolve_for(UID)).kind is SubscriptionKind.PREPAID
+        assert (await none.resolve_for(UID)).kind is None
 
     @pytest.mark.asyncio
     async def test_lapsed_resolves_to_free(self):

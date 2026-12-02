@@ -165,6 +165,7 @@ async def get_my_entitlements(
             until=entitlements.until,
             founding=entitlements.founding,
             renews=entitlements.renews,
+            kind=entitlements.kind,
         ),
         features=features,
         limits={

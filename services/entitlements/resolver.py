@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from infrastructure.logging import get_logger
 from schemas.models.entitlement_override import EntitlementOverrideDoc
-from schemas.models.subscription import SubscriptionStatus
+from schemas.models.subscription import SubscriptionKind, SubscriptionStatus
 from services.features.catalog import FEATURES, UNLIMITED, Kind, Plan, plan_defaults
 
 log = get_logger(__name__)
@@ -28,6 +28,7 @@ class Resolved(BaseModel):
     founding: bool = False
     # True only for an active recurring term; prepaid terms end, they do not renew.
     renews: bool = False
+    kind: SubscriptionKind | None = None
     values: dict[str, bool | int]
     version: int
     # True when this answer came from a fallback because the stores were

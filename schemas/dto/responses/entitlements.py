@@ -6,6 +6,7 @@ from pydantic import Field
 
 from schemas.dto.base import ResponseBase, UtcDatetime
 from schemas.enums.feature_state import FeatureState
+from schemas.models.subscription import SubscriptionKind
 
 
 class PlanBlock(ResponseBase):
@@ -18,6 +19,10 @@ class PlanBlock(ResponseBase):
     until: UtcDatetime | None = Field(
         default=None,
         description="Term end, or the grace end while in grace; null when nothing ends",
+    )
+    kind: SubscriptionKind | None = Field(
+        default=None,
+        description="recurring is a monthly subscription, prepaid is a one-time year; null without a subscription",
     )
     founding: bool = Field(default=False, description="Founding cohort member")
     renews: bool = Field(

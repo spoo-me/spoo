@@ -128,6 +128,7 @@ class EntitlementService:
                 and sub.kind is SubscriptionKind.RECURRING
                 and sub.status is SubscriptionStatus.ACTIVE
             ),
+            kind=sub.kind if sub else None,
             values=resolve(plan, overrides),
             version=version,
         )
