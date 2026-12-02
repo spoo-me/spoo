@@ -64,3 +64,8 @@ class ClickDoc(MongoBaseModel):
     # (and every click recorded before the field existed).
     variant_index: int | None = None
     click_id: str | None = None
+
+    @property
+    def public_click_id(self) -> str:
+        """Clicks stored before click_id existed are identified by their _id."""
+        return self.click_id or str(self.id)

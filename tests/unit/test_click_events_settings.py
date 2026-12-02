@@ -21,7 +21,7 @@ class TestClickEventsSettings:
         assert s.hotness_enabled is False
         assert s.hot_threshold == 50
         assert s.hot_window_seconds == 60
-        assert s.worker_groups == ["stats", "hotness"]
+        assert s.worker_groups == ["stats", "hotness", "live"]
 
     def test_env_prefix(self, monkeypatch):
         monkeypatch.setenv("CLICK_EVENTS_SINK", "stream")

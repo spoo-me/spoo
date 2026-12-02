@@ -83,6 +83,7 @@ from services.click.consumers import (
     StatsClickConsumer,
 )
 from services.click.consumers.hotness import HotUrlAction
+from services.click.live import LiveClickConsumer
 from services.edge_cache import PromoteToEdgeCacheAction
 from services.edge_cache.og_writethrough import OgEdgeWritethrough
 from services.entitlements.lifecycle import lifecycle_tasks
@@ -287,6 +288,19 @@ async def _build_runtime(
                 events=worker_domain_sink,
             )
         )
+
+    if "live" in groups:
+        # Presence keys and live streams ride the cache Redis: ephemeral, and
+        # kept off the noeviction queue Redis that holds the click stream.
+        runtime.consumers["live"] = LiveClickConsumer(
+            cache_redis,
+            GeoIPService(settings.geoip_country_db, settings.geoip_city_db),
+        )
+        if cache_redis is None:
+            log.warning(
+                "live_group_idle",
+                detail="REDIS_URI is not set, so the live feed has nowhere to write.",
+            )
 
     if "hotness" in groups:
         # Window counters live on the queue Redis (noeviction) — a separate
@@ -659,12 +673,20 @@ def _register_group(
     consumer_suffix: str,
     consumer_for: Any,
 ) -> None:
-    """Register the reader + claimer subscriber pair for one group."""
-    guard = ClaimDeadLetterGuard(
-        stream=ce.stream,
-        group=group,
-        dlq_stream=ce.dlq_stream,
-        max_deliveries=ce.max_deliveries,
+    """Register the reader + claimer subscriber pair for one group.
+
+    The ``live`` group is best effort: its consumer never raises and a
+    dead letter would only hold back trimming, so it has no DLQ guard.
+    """
+    guard = (
+        None
+        if group == "live"
+        else ClaimDeadLetterGuard(
+            stream=ce.stream,
+            group=group,
+            dlq_stream=ce.dlq_stream,
+            max_deliveries=ce.max_deliveries,
+        )
     )
 
     async def reader(body: Any) -> None:
@@ -683,7 +705,7 @@ def _register_group(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return  # dead-lettered; normal return lets FastStream XACK
         await consumer_for(group).consume(body)
 
@@ -729,7 +751,7 @@ def _register_safety(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await safety_consumer_for().consume(body)
 
@@ -777,7 +799,7 @@ def _register_safety_deep(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await deep_consumer_for().consume(body)
 
@@ -823,7 +845,7 @@ def _register_meta_image(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await validator_for().consume(body)
 
@@ -873,7 +895,7 @@ def _register_domain_webhooks(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await domain_consumer_for().consume(body)
 

@@ -26,11 +26,11 @@ def _settings(**ce_overrides) -> AppSettings:
 class TestEnabledGroups:
     def test_default_groups_without_hotness_flag(self):
         ce = ClickEventsSettings()
-        assert enabled_groups(ce) == ["stats"]
+        assert enabled_groups(ce) == ["stats", "live"]
 
     def test_hotness_included_when_enabled(self):
         ce = ClickEventsSettings(hotness_enabled=True)
-        assert enabled_groups(ce) == ["stats", "hotness"]
+        assert enabled_groups(ce) == ["stats", "hotness", "live"]
 
     def test_worker_groups_subset_respected(self):
         ce = ClickEventsSettings(worker_groups=["hotness"], hotness_enabled=True)
@@ -60,15 +60,15 @@ class TestCreateWorkerApp:
         app = create_worker_app(settings)
 
         subscribers = app.brokers[0].subscribers
-        # (2 click groups + meta-image) x (reader + claimer)
-        assert len(subscribers) == 6
+        # (3 click groups + meta-image) x (reader + claimer)
+        assert len(subscribers) == 8
         specs = [s.stream_sub for s in subscribers]
         by_consumer = {s.consumer: s for s in specs}
         readers = [s for s in specs if s.min_idle_time is None]
         claimers = [s for s in specs if s.min_idle_time is not None]
-        assert len(readers) == 3
-        assert len(claimers) == 3
-        assert {s.group for s in specs} == {"stats", "hotness", "meta-image"}
+        assert len(readers) == 4
+        assert len(claimers) == 4
+        assert {s.group for s in specs} == {"stats", "hotness", "live", "meta-image"}
         click_specs = [s for s in specs if s.group != "meta-image"]
         assert all(s.name == "events:clicks" for s in click_specs)
         meta_specs = [s for s in specs if s.group == "meta-image"]
@@ -78,16 +78,20 @@ class TestCreateWorkerApp:
     def test_stats_and_meta_by_default(self):
         app = create_worker_app(_settings())
         subscribers = app.brokers[0].subscribers
-        assert len(subscribers) == 4
-        assert {s.stream_sub.group for s in subscribers} == {"stats", "meta-image"}
+        assert len(subscribers) == 6
+        assert {s.stream_sub.group for s in subscribers} == {
+            "stats",
+            "live",
+            "meta-image",
+        }
 
     def test_meta_validation_can_be_disabled(self):
         settings = _settings()
         settings.meta_tags.async_image_validation = False
         app = create_worker_app(settings)
         subscribers = app.brokers[0].subscribers
-        assert len(subscribers) == 2
-        assert {s.stream_sub.group for s in subscribers} == {"stats"}
+        assert len(subscribers) == 4
+        assert {s.stream_sub.group for s in subscribers} == {"stats", "live"}
 
     def test_meta_only_mode_with_inline_clicks(self):
         """Inline-click deployments can still run async image validation."""
@@ -104,8 +108,8 @@ class TestCreateWorkerApp:
         settings.safety.enabled = True
         app = create_worker_app(settings)
         subscribers = app.brokers[0].subscribers
-        # stats + meta-image + safety, each a reader/claimer pair.
-        assert len(subscribers) == 6
+        # stats + live + meta-image + safety, each a reader/claimer pair.
+        assert len(subscribers) == 8
         safety_specs = [
             s.stream_sub for s in subscribers if s.stream_sub.group == "safety"
         ]
@@ -254,3 +258,35 @@ class TestWebhooksRuntime:
                 assert len(runtime.telemetry_tasks) == 5
             finally:
                 await runtime.aclose()
+
+
+class TestLiveGroup:
+    @pytest.mark.asyncio
+    async def test_runtime_builds_the_live_consumer_on_the_cache_redis(self):
+        from services.click.live import LiveClickConsumer
+
+        settings = _settings()
+        settings.redis.redis_uri = "redis://localhost:6399/1"
+
+        with patch(
+            "workers.click_worker.create_redis_client", new=AsyncMock()
+        ) as redis_factory:
+            cache = AsyncMock()
+            redis_factory.return_value = cache
+            runtime = await _build_runtime(settings, ["live"])
+            try:
+                consumer = runtime.consumers["live"]
+                assert isinstance(consumer, LiveClickConsumer)
+                assert consumer._redis is cache
+            finally:
+                await runtime.aclose()
+
+    def test_live_group_registers_a_reader_and_claimer(self):
+        app = create_worker_app(_settings(worker_groups=["live"]))
+        live = [
+            s.stream_sub
+            for s in app.brokers[0].subscribers
+            if s.stream_sub.group == "live"
+        ]
+        assert sorted(s.min_idle_time is None for s in live) == [False, True]
+        assert all(s.name == "events:clicks" for s in live)

@@ -228,7 +228,7 @@ class CustomDomainSettings(BaseSettings):
 
 # Consumer groups the click worker knows how to run. Adding a new consumer =
 # implement it in workers/click_worker.py and register its name here.
-CLICK_WORKER_GROUPS = ("stats", "hotness")
+CLICK_WORKER_GROUPS = ("stats", "hotness", "live")
 
 
 class ClickEventsSettings(BaseSettings):
