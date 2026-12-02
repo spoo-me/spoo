@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 
 from bson import ObjectId
-from ua_parser import Result
 from ua_parser import parse as ua_parse
 
 from errors import ForbiddenError, ValidationError
@@ -24,46 +23,14 @@ from repositories.url_repository import UrlRepository
 from schemas.models.base import ANONYMOUS_OWNER_ID
 from schemas.models.click import ClickDoc, ClickMeta
 from services.click.bot_detection import get_bot_name, is_bot_request
+from services.click.derivation import derive_click_facts
 from services.click.protocol import ClickContext
 from services.events.protocol import DomainEventSink
+from services.webhooks.payloads import build_link_expired
 from shared.datetime_utils import as_aware_utc
 from shared.url_utils import registrable_domain
 
 log = get_logger(__name__)
-
-_DESKTOP_OS_FAMILIES = frozenset(
-    {"Windows", "Mac OS X", "Linux", "Chrome OS", "Ubuntu", "Fedora"}
-)
-_MOBILE_OS_FAMILIES = frozenset({"Windows Phone", "KaiOS", "Firefox OS"})
-
-
-def classify_device(ua: Result, user_agent: str) -> str:
-    """Bucket a parsed UA into ``mobile`` / ``tablet`` / ``desktop`` / ``unknown``.
-
-    ua-parser reports device family/brand/model but deliberately no type;
-    this is the token fallback chain Matomo's DeviceDetector itself uses
-    when its model regexes don't decide. The signals survive Chrome's UA
-    reduction (the "Mobile" token and OS family are preserved; the device
-    model is frozen to "K"). Known, accepted limit: iPad Safari sends a
-    Mac UA since iPadOS 13 and lands in ``desktop`` — indistinguishable
-    server-side, counted the same way by GA4/Adobe/Matomo.
-    """
-    os_family = ua.os.family if ua.os else ""
-    device_family = ua.device.family if ua.device else ""
-    if os_family == "iOS":
-        return "tablet" if "iPad" in device_family else "mobile"
-    if os_family == "Android":
-        # Chrome on Android carries "Mobile" on phones only; tablets omit it
-        return "mobile" if "Mobile" in user_agent else "tablet"
-    if os_family in _DESKTOP_OS_FAMILIES:
-        return "desktop"
-    if os_family in _MOBILE_OS_FAMILIES:
-        return "mobile"
-    if device_family == "Generic Smartphone":
-        return "mobile"
-    if device_family == "Generic Tablet":
-        return "tablet"
-    return "unknown"
 
 
 class V2ClickHandler:
@@ -101,46 +68,23 @@ class V2ClickHandler:
         referrer = context.referrer
         cf_city = context.cf_city
 
-        if not user_agent:
-            raise ValidationError("Invalid User-Agent")
-
-        try:
-            ua = ua_parse(user_agent)
-        except Exception:
-            log.warning(
-                "ua_parse_failed",
-                schema="v2",
-                user_agent=user_agent[:200],
-            )
-            raise ValidationError(
-                "An internal error occurred while processing the User-Agent"
-            ) from None
-
-        if not ua or not ua.user_agent or not ua.os:
-            log.debug("ua_invalid", schema="v2", user_agent=user_agent[:200])
-            raise ValidationError("Invalid User-Agent")
-
-        os_name = ua.os.family
-        browser = ua.user_agent.family
-        device = classify_device(ua, user_agent)
-
-        # Referrer sanitization (v2 style)
-        sanitized_referrer: str | None = None
-        if referrer:
-            domain = registrable_domain(referrer)
-            # Remove MongoDB-unsafe chars and control characters
-            domain = re.sub(r"[$\x00-\x1F\x7F-\x9F]", "_", domain)
-            sanitized_referrer = re.sub(r"[^a-zA-Z0-9.-]", "_", domain)
-
-        # GeoIP (falls back to "Unknown" when DB unavailable or lookup fails)
-        country = await self._geoip.get_country(client_ip)
-        city = await self._geoip.get_city(client_ip) or cf_city
+        facts = await derive_click_facts(
+            self._geoip,
+            user_agent=user_agent,
+            client_ip=client_ip,
+            referrer=referrer,
+            cf_city=cf_city,
+        )
+        os_name = facts.os
+        browser = facts.browser
+        device = facts.device
+        sanitized_referrer = facts.referrer
+        country = facts.country
+        city = facts.city
+        is_bot = facts.is_bot
+        bot_name = facts.bot_name
 
         redirect_ms = context.redirect_ms
-
-        # Bot detection
-        is_bot = is_bot_request(user_agent)
-        bot_name = get_bot_name(user_agent) if is_bot else None
 
         if url_data.block_bots and is_bot:
             log.info(
@@ -168,8 +112,8 @@ class V2ClickHandler:
                 domain=url_data.domain or None,
             ),
             ip_address=client_ip,
-            country=country or "Unknown",
-            city=city or "Unknown",
+            country=country,
+            city=city,
             browser=browser,
             os=os_name,
             redirect_ms=redirect_ms,
@@ -193,8 +137,8 @@ class V2ClickHandler:
                 "click_recorded",
                 short_code=short_code,
                 schema="v2",
-                country=country or "Unknown",
-                city=city or "Unknown",
+                country=country,
+                city=city,
                 browser=browser,
                 os=os_name,
                 device=device,
@@ -226,10 +170,6 @@ class V2ClickHandler:
         to once per link. Fetches the doc (rare branch) for the snapshot."""
         if self._events is None:
             return
-        # Function-local import: webhooks.payloads imports classify_device
-        # from this module, so a top-level import would be a cycle.
-        from services.webhooks.payloads import build_link_expired
-
         doc = await self._url_repo.find_by_id(url_id)
         if doc is None:
             return

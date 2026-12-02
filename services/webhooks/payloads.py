@@ -19,8 +19,8 @@ from infrastructure.geoip import GeoIPService
 from schemas.models.base import ANONYMOUS_OWNER_ID
 from schemas.models.url import LinkMetaTags, UrlStatus, UrlV2Doc
 from services.click.bot_detection import get_bot_name, is_bot_request
+from services.click.derivation import classify_device
 from services.click.events import ClickEvent
-from services.click.handlers import classify_device
 from services.events.contract import DomainEvent
 
 # Raw UA is visitor-controlled input — bound and strip control chars

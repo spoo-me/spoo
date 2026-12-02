@@ -543,7 +543,7 @@ class TestClickQueryBuilding:
         for filtering (null-sentinel map), and for new writes (classifier
         fallback). If any of the three drifts, widget counts and filter
         counts stop agreeing."""
-        from services.click.handlers import classify_device
+        from services.click.derivation import classify_device
         from services.stats_service import _NULL_SENTINEL_FILTERS
         from shared.aggregation_strategies import AggregationStrategyFactory
 

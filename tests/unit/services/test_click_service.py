@@ -27,7 +27,7 @@ from errors import ForbiddenError, ValidationError
 from infrastructure.cache.url_cache import UrlCacheData
 from schemas.models.base import ANONYMOUS_OWNER_ID
 from services.click import ClickService, LegacyClickHandler, V2ClickHandler
-from services.click.handlers import classify_device
+from services.click.derivation import classify_device
 from services.click.protocol import ClickContext
 
 # ─────────────────────────────────────────────────────────────────────────────
