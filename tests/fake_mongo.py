@@ -77,13 +77,14 @@ class FakeCursor:
         self._docs = docs
 
     def sort(self, key, direction=1):
-        if isinstance(key, list):
-            key, direction = key[0]
-        self._docs = sorted(
-            self._docs,
-            key=lambda d: (_get(d, key) is None, _get(d, key) or 0),
-            reverse=direction == -1,
-        )
+        keys = key if isinstance(key, list) else [(key, direction)]
+        # Stable sorts applied from the least significant key up.
+        for field, way in reversed(keys):
+            self._docs = sorted(
+                self._docs,
+                key=lambda d, f=field: (_get(d, f) is None, _get(d, f) or 0),
+                reverse=way == -1,
+            )
         return self
 
     def skip(self, n):

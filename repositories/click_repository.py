@@ -11,6 +11,7 @@ does not build pipelines itself.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
@@ -19,6 +20,7 @@ from pymongo.errors import PyMongoError
 from infrastructure.logging import get_logger
 from repositories.base import BaseRepository
 from schemas.models.base import ANONYMOUS_OWNER_ID
+from schemas.models.click import ClickDoc
 
 log = get_logger(__name__)
 
@@ -77,3 +79,41 @@ class ClickRepository(BaseRepository[None]):
         multiple simultaneous aggregations). Returns the full result list.
         """
         return await self._aggregate(pipeline)
+
+    async def find_page(
+        self,
+        owner_id: ObjectId,
+        *,
+        limit: int,
+        before: tuple[datetime, ObjectId] | None = None,
+        url_id: ObjectId | None = None,
+    ) -> list[ClickDoc]:
+        """Newest first, strictly older than the ``(clicked_at, _id)`` cursor.
+
+        The owner is always in the filter, so ``url_id`` can never reach
+        another account's clicks.
+        """
+        query: dict[str, Any] = {"meta.owner_id": owner_id}
+        if url_id is not None:
+            query["meta.url_id"] = url_id
+        if before is not None:
+            at, oid = before
+            query["$or"] = [
+                {"clicked_at": {"$lt": at}},
+                {"clicked_at": at, "_id": {"$lt": oid}},
+            ]
+        try:
+            cursor = (
+                self._col.find(query)
+                .sort([("clicked_at", -1), ("_id", -1)])
+                .limit(limit)
+            )
+            return [ClickDoc.from_mongo(d) for d in await cursor.to_list(length=limit)]
+        except PyMongoError as exc:
+            log.error(
+                "repo_find_page_failed",
+                collection=self._collection_name,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise

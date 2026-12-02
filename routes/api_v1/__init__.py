@@ -6,6 +6,7 @@ from routes.api_v1 import (
     apps,
     billing,
     bulk,
+    clicks,
     custom_domains,
     domain_intel,
     emoji,
@@ -32,6 +33,7 @@ router.include_router(emoji.router)
 router.include_router(urls.router)
 router.include_router(bulk.router)
 router.include_router(tags.router)
+router.include_router(clicks.router)
 router.include_router(management.router)
 router.include_router(stats.router)
 router.include_router(public_stats.router)

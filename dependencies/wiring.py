@@ -87,6 +87,8 @@ from services.billing import (
 from services.bulk_url_service import BulkUrlService
 from services.cf_saas_backend import CfSaasBackend
 from services.click import ClickService, LegacyClickHandler, V2ClickHandler
+from services.click.history import ClickHistoryService
+from services.click.live_stream import LiveClickStream
 from services.click.sinks import InlineSink, RedisStreamSink
 from services.contact_service import ContactService
 from services.custom_domain_service import CustomDomainService
@@ -1044,6 +1046,13 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         app.state.click_sink = inline_sink
 
     app.state.app_grant_repo = app_grant_repo
+
+    # ── Live click feed + history (Pro) ──────────────────────────────
+    app.state.click_history_service = ClickHistoryService(click_repo)
+    live_redis = getattr(app.state, "live_redis", None)
+    app.state.live_click_stream = (
+        LiveClickStream(live_redis) if live_redis is not None else None
+    )
 
     # Whenever clicks are tracked inline, link.clicked webhooks must fan
     # out at emit time — the worker's stream group only sees clicks that

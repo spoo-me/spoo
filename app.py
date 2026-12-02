@@ -23,6 +23,7 @@ from dependencies.wiring import wire_services
 from infrastructure.bootstrap.system_default_domain import (
     ensure_system_default_domain,
 )
+from infrastructure.cache.redis_client import create_blocking_redis_client
 from infrastructure.email.zeptomail import ZeptoMailProvider
 from infrastructure.geoip import GeoIPService
 from infrastructure.http_client import HttpClient
@@ -60,6 +61,7 @@ from routes.oauth_routes import router as oauth_router
 from routes.redirect_routes import router as redirect_router
 from routes.static_routes import router as static_router
 from schemas.models.app import AppStatus
+from services.click.live_stream import LIVE_READ_TIMEOUT_SECONDS
 from services.safety.feeds import ensure_feed_seeds
 from shared.app_registry import load_app_registry
 
@@ -127,6 +129,17 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         # sink to inline in wiring.
         queue_redis = await connect_queue_redis(settings.click_events)
         app.state.queue_redis = queue_redis
+
+        # Live click feed reads the cache Redis with XREAD BLOCK, which needs
+        # its own long-timeout client (see create_blocking_redis_client).
+        live_redis = (
+            create_blocking_redis_client(
+                settings.redis.redis_uri, read_timeout=LIVE_READ_TIMEOUT_SECONDS
+            )
+            if redis_client is not None
+            else None
+        )
+        app.state.live_redis = live_redis
 
         # OAuth clients — stored on app.state for route-layer access
         _, oauth_providers = init_oauth(settings.oauth)
@@ -241,6 +254,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             await redis_client.aclose()
         if queue_redis is not None:
             await queue_redis.aclose()
+        if live_redis is not None:
+            await live_redis.aclose()
         await http_client.aclose()
 
     app = FastAPI(

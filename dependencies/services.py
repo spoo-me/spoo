@@ -13,7 +13,7 @@ from typing import Annotated
 from bson import ObjectId
 from fastapi import Depends, Request
 
-from errors import NotFoundError
+from errors import NotConfiguredError, NotFoundError
 from repositories.app_grant_repository import AppGrantRepository
 from repositories.user_repository import UserRepository
 from schemas.models.user import UserDoc
@@ -26,6 +26,8 @@ from services.auth.verification import EmailVerificationService
 from services.billing.service import BillingService
 from services.bulk_url_service import BulkUrlService
 from services.click import ClickService
+from services.click.history import ClickHistoryService
+from services.click.live_stream import LiveClickStream
 from services.click.sinks import ClickEventSink
 from services.contact_service import ContactService
 from services.custom_domain_service import CustomDomainService
@@ -142,6 +144,17 @@ def get_click_sink(request: Request) -> ClickEventSink:
     return request.app.state.click_sink
 
 
+def get_click_history_service(request: Request) -> ClickHistoryService:
+    return request.app.state.click_history_service
+
+
+def get_live_click_stream(request: Request) -> LiveClickStream:
+    stream = request.app.state.live_click_stream
+    if stream is None:
+        raise NotConfiguredError("The live click stream needs REDIS_URI")
+    return stream
+
+
 def get_app_grant_repo(request: Request) -> AppGrantRepository:
     return request.app.state.app_grant_repo
 
@@ -201,6 +214,8 @@ ProfilePictureSvc = Annotated[
 ContactSvc = Annotated[ContactService, Depends(get_contact_service)]
 ClickSvc = Annotated[ClickService, Depends(get_click_service)]
 ClickSink = Annotated[ClickEventSink, Depends(get_click_sink)]
+ClickHistorySvc = Annotated[ClickHistoryService, Depends(get_click_history_service)]
+LiveClickStreamSvc = Annotated[LiveClickStream, Depends(get_live_click_stream)]
 AppGrantRepo = Annotated[AppGrantRepository, Depends(get_app_grant_repo)]
 FeatureFlagSvc = Annotated[FeatureFlagService, Depends(get_feature_flag_service)]
 CustomDomainSvc = Annotated[CustomDomainService, Depends(get_custom_domain_service)]

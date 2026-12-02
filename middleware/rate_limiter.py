@@ -71,6 +71,8 @@ class Limits:
     DASHBOARD_READ = "60 per minute"
     DASHBOARD_WRITE = "30 per minute"
     DASHBOARD_SENSITIVE = "5 per minute"
+    # Each connect opens a long-lived stream; tabs reconnect on their own.
+    LIVE_STREAM = "20 per minute"
 
     # API keys
     API_KEY_CREATE = "5 per hour"

@@ -31,6 +31,15 @@ class FakeRedis:
         if ex is not None:
             self.expiries[key] = ex
 
+    async def zadd(self, key: str, mapping: dict[str, float]) -> int:
+        self._guard()
+        self.zsets.setdefault(key, {}).update(mapping)
+        return len(mapping)
+
+    async def zrem(self, key: str, member: str) -> int:
+        self._guard()
+        return int(self.zsets.get(key, {}).pop(member, None) is not None)
+
     async def time(self) -> tuple[int, int]:
         now = time.time()
         return int(now), int((now % 1) * 1_000_000)
@@ -115,6 +124,3 @@ class _Pipe:
                 results.append(len(self._redis.zsets.get(key, {})))
         self._ops.clear()
         return results
-
-    async def zrem(self, key, member):
-        self._redis.zsets.get(key, {}).pop(member, None)
