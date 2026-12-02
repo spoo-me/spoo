@@ -5,12 +5,14 @@ resume and refund request, over real services and a recorded Paddle transport.
 from __future__ import annotations
 
 import json
+import threading
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import httpx
 import pytest
 
+import services.billing.service as billing_service
 from dependencies import get_contact_service
 from services.contact_service import ContactService
 
@@ -323,6 +325,36 @@ class TestCancelAndResume:
         assert resp.json() == {}
         assert w.paddle.patches[-1][1] == {"scheduled_change": None}
         assert w.me()["plan"]["status"] == "active"
+
+    def test_resume_waits_out_a_webhook_holding_the_lock(self):
+        w, _ = make_world()
+        w.deliver("subscription_activated")
+        w.client.post("/api/v1/billing/cancel")
+        key = f"billing:lock:user:{tb.USER_ID}"
+        w.redis.store[key] = "slow-handler"
+        threading.Timer(0.3, lambda: w.redis.store.pop(key, None)).start()
+        resp = w.client.post("/api/v1/billing/resume")
+        assert resp.status_code == 200
+        assert w.me()["plan"]["status"] == "active"
+
+    def test_cancel_waits_out_a_webhook_holding_the_lock(self):
+        w, _ = make_world()
+        w.deliver("subscription_activated")
+        key = f"billing:lock:user:{tb.USER_ID}"
+        w.redis.store[key] = "slow-handler"
+        threading.Timer(0.3, lambda: w.redis.store.pop(key, None)).start()
+        resp = w.client.post("/api/v1/billing/cancel")
+        assert resp.status_code == 200
+        assert w.me()["plan"]["status"] == "cancel_at_period_end"
+
+    def test_a_lock_that_never_frees_is_still_409(self):
+        w, _ = make_world()
+        w.deliver("subscription_activated")
+        w.client.post("/api/v1/billing/cancel")
+        w.redis.store[f"billing:lock:user:{tb.USER_ID}"] = "stuck"
+        with patch.object(billing_service, "_SYNC_LOCK_WAIT_SECONDS", 0.2):
+            resp = w.client.post("/api/v1/billing/resume")
+        assert resp.status_code == 409
 
     def test_resume_with_nothing_scheduled_is_409(self):
         w, _ = make_world()

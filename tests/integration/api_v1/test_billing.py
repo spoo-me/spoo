@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import json
 import os
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,6 +24,7 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
+import services.billing.service as billing_service
 from config import BillingSettings
 from dependencies import (
     get_billing_service,
@@ -370,7 +372,8 @@ class TestWebhookGates:
         redis = FakeRedis()
         w = World(redis=redis)
         await redis.set(f"billing:lock:user:{USER_ID}", "1", nx=True, ex=30)
-        resp = w.deliver("subscription_activated")
+        with patch.object(billing_service, "_WEBHOOK_LOCK_WAIT_SECONDS", 0.2):
+            resp = w.deliver("subscription_activated")
         assert resp.status_code == 409
         # Recorded but not applied: the provider's retry must still apply it.
         assert await w.billing_events.find_by_event_id("evt_activated_0001") is not None
@@ -378,6 +381,17 @@ class TestWebhookGates:
         assert w.deliver("subscription_activated").json()["outcome"] == "applied"
         assert w.me()["plan"]["name"] == "pro"
         assert w.deliver("subscription_activated").json()["outcome"] == "duplicate"
+
+    @pytest.mark.asyncio
+    async def test_delivery_waits_out_a_short_lock_hold(self):
+        redis = FakeRedis()
+        w = World(redis=redis)
+        key = f"billing:lock:user:{USER_ID}"
+        redis.store[key] = "slow-handler"
+        threading.Timer(0.3, lambda: redis.store.pop(key, None)).start()
+        resp = w.deliver("subscription_activated")
+        assert resp.status_code == 200
+        assert resp.json()["outcome"] == "applied"
 
     @pytest.mark.asyncio
     async def test_failed_delivery_is_retried_not_deduped(self):

@@ -205,7 +205,7 @@ class PaddleProvider:
         charges: list[ProviderCharge] = []
         path = (
             f"/transactions?customer_id={customer_id}&status={_CHARGE_STATUSES}"
-            f"&order_by=id%5BDESC%5D&per_page={_PAGE_SIZE}"
+            f"&order_by=billed_at%5BDESC%5D&per_page={_PAGE_SIZE}"
         )
         while len(charges) < limit:
             body = await self._request("GET", path)

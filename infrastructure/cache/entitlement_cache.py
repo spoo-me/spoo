@@ -24,7 +24,7 @@ class EntitlementCache:
 
     @staticmethod
     def _key(user_id: ObjectId) -> str:
-        return f"ent:{user_id}"
+        return f"ent:v2:{user_id}"
 
     async def get(self, user_id: ObjectId) -> Resolved | None:
         if self._redis is None:

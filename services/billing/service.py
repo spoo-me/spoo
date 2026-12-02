@@ -13,7 +13,9 @@ and a failed row is retried, not deduped.
 
 from __future__ import annotations
 
+import asyncio
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -70,6 +72,10 @@ _UNLOCK_LUA = (
     "if redis.call('get', KEYS[1]) == ARGV[1] then "
     "return redis.call('del', KEYS[1]) else return 0 end"
 )
+# Cancel and resume wait out a webhook handler before mutating the provider.
+_SYNC_LOCK_WAIT_SECONDS = 5.0
+# Paddle gives up on a delivery after 5s and retries much later.
+_WEBHOOK_LOCK_WAIT_SECONDS = 3.0
 # Events that carry no dates of their own: a repeat in the same status is
 # nothing to write, unlike a renewal that moves the period end.
 _STATE_ONLY_EVENTS = {
@@ -235,8 +241,24 @@ class BillingService:
             or sub.status is not SubscriptionStatus.ACTIVE
         ):
             raise NotCancellableError("this subscription cannot be canceled here")
-        await self._provider.schedule_cancel(sub_id)
-        remote = await self._sync_subscription(sub_id)
+        lock_key = f"billing:lock:user:{user_id}"
+        token = await self._lock(lock_key, wait=_SYNC_LOCK_WAIT_SECONDS)
+        if token is None:
+            raise ConflictError("another update for this subscription is in flight")
+        try:
+            sub = await self._subs.find_by_user(user_id)
+            sub_id = sub.provider_ids.get("subscription_id") if sub else None
+            if (
+                sub is None
+                or not sub_id
+                or sub.kind is not SubscriptionKind.RECURRING
+                or sub.status is not SubscriptionStatus.ACTIVE
+            ):
+                raise NotCancellableError("this subscription cannot be canceled here")
+            await self._provider.schedule_cancel(sub_id)
+            remote = await self._sync_subscription_locked(sub_id, lock_key=lock_key)
+        finally:
+            await self._unlock(lock_key, token)
         end = remote.scheduled_cancel_at or remote.current_period_end
         if end is None:
             raise BillingProviderError("billing provider returned no cancel date")
@@ -255,8 +277,24 @@ class BillingService:
             or sub.status is not SubscriptionStatus.CANCEL_AT_PERIOD_END
         ):
             raise NothingToResumeError("there is no scheduled cancellation to undo")
-        await self._provider.unschedule_cancel(sub_id)
-        await self._sync_subscription(sub_id)
+        lock_key = f"billing:lock:user:{user_id}"
+        token = await self._lock(lock_key, wait=_SYNC_LOCK_WAIT_SECONDS)
+        if token is None:
+            raise ConflictError("another update for this subscription is in flight")
+        try:
+            sub = await self._subs.find_by_user(user_id)
+            sub_id = sub.provider_ids.get("subscription_id") if sub else None
+            if (
+                sub is None
+                or not sub_id
+                or sub.kind is not SubscriptionKind.RECURRING
+                or sub.status is not SubscriptionStatus.CANCEL_AT_PERIOD_END
+            ):
+                raise NothingToResumeError("there is no scheduled cancellation to undo")
+            await self._provider.unschedule_cancel(sub_id)
+            await self._sync_subscription_locked(sub_id, lock_key=lock_key)
+        finally:
+            await self._unlock(lock_key, token)
         log.info("billing_cancel_revoked", user_id=str(user_id), subscription_id=sub_id)
 
     async def refund_context(self, user_id: ObjectId) -> ProviderCharge:
@@ -274,7 +312,9 @@ class BillingService:
         sub = await self._subs.find_by_user(user_id)
         return sub.provider_ids.get("customer_id") if sub else None
 
-    async def _sync_subscription(self, sub_id: str) -> ProviderSubscription:
+    async def _sync_subscription_locked(
+        self, sub_id: str, *, lock_key: str
+    ) -> ProviderSubscription:
         """Apply the provider's current subscription through the webhook path,
         so entitlements and the cache move now instead of on delivery."""
         event = WebhookEvent(
@@ -283,14 +323,7 @@ class BillingService:
             occurred_at=datetime.now(timezone.utc),
             data={"id": sub_id},
         )
-        lock_key = f"billing:lock:{sub_id}"
-        token = await self._lock(lock_key)
-        if token is None:
-            raise ConflictError("another update for this subscription is in flight")
-        try:
-            await self._apply_subscription(event)
-        finally:
-            await self._unlock(lock_key, token)
+        await self._apply_subscription(event, lock_key=lock_key)
         return await self._provider.fetch_subscription(sub_id)
 
     # ── Webhooks ─────────────────────────────────────────────────────────
@@ -313,7 +346,7 @@ class BillingService:
             return "duplicate"
 
         lock_key = await self._lock_key_for(event)
-        token = await self._lock(lock_key)
+        token = await self._lock(lock_key, wait=_WEBHOOK_LOCK_WAIT_SECONDS)
         if token is None:
             raise ConflictError("another delivery for this subscription is in flight")
         try:
@@ -358,12 +391,17 @@ class BillingService:
             return f"billing:lock:user:{uid}"
         return f"billing:lock:{sub_id or _transaction_ref(event) or event.event_id}"
 
-    async def _lock(self, key: str) -> str | None:
+    async def _lock(self, key: str, wait: float = 0) -> str | None:
         if self._redis is None:
             return ""
         token = secrets.token_hex(8)
-        ok = await self._redis.set(key, token, nx=True, ex=_LOCK_SECONDS)
-        return token if ok else None
+        deadline = time.monotonic() + wait
+        while True:
+            if await self._redis.set(key, token, nx=True, ex=_LOCK_SECONDS):
+                return token
+            if time.monotonic() >= deadline:
+                return None
+            await asyncio.sleep(0.05)
 
     async def _unlock(self, key: str, token: str) -> None:
         if self._redis is None:
