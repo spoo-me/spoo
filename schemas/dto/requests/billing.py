@@ -33,3 +33,9 @@ class CheckoutRequest(RequestBase):
         if not v.startswith("/") or v.startswith("//") or "\\" in v:
             raise ValueError("return must be a path on this site")
         return v
+
+
+class RefundRequest(RequestBase):
+    reason: str | None = Field(
+        default=None, max_length=1000, description="Why the customer is asking"
+    )

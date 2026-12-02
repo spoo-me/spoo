@@ -23,7 +23,9 @@ from infrastructure.logging import get_logger
 from services.billing.port import (
     Checkout,
     ProviderAdjustment,
+    ProviderCharge,
     ProviderDiscount,
+    ProviderPaymentMethod,
     ProviderSubscription,
     ProviderTransaction,
     WebhookEvent,
@@ -39,6 +41,9 @@ _BASE_URLS = {
 # Paddle re-signs every retry with a fresh timestamp, so a replay window this
 # short costs nothing; it only has to absorb clock skew.
 _SIGNATURE_TOLERANCE_SECONDS = 60
+# billed and paid are mid-flight, completed is settled, past_due is a failed charge.
+_CHARGE_STATUSES = "billed,paid,completed,past_due"
+_PAGE_SIZE = 30
 
 
 def _dt(value: Any) -> datetime | None:
@@ -66,6 +71,10 @@ class PaddleProvider:
     # ── HTTP ─────────────────────────────────────────────────────────────
 
     async def _call(self, method: str, path: str, json: dict | None = None) -> dict:
+        body = await self._request(method, path, json)
+        return body.get("data", body)
+
+    async def _request(self, method: str, path: str, json: dict | None = None) -> dict:
         try:
             resp = await self._client.request(
                 method,
@@ -88,8 +97,7 @@ class PaddleProvider:
                 body=resp.text[:500],
             )
             raise BillingProviderError(f"billing provider answered {resp.status_code}")
-        body = resp.json()
-        return body.get("data", body)
+        return resp.json()
 
     # ── Port ─────────────────────────────────────────────────────────────
 
@@ -158,7 +166,10 @@ class PaddleProvider:
             raise AuthenticationError("malformed webhook body") from exc
 
     async def fetch_subscription(self, subscription_id: str) -> ProviderSubscription:
-        data = await self._call("GET", f"/subscriptions/{subscription_id}")
+        data = await self._call(
+            "GET",
+            f"/subscriptions/{subscription_id}?include=recurring_transaction_details",
+        )
         return subscription_from_paddle(data)
 
     async def fetch_transaction(self, transaction_id: str) -> ProviderTransaction:
@@ -183,6 +194,35 @@ class PaddleProvider:
             {"effective_from": "immediately"},
         )
 
+    async def unschedule_cancel(self, subscription_id: str) -> None:
+        await self._call(
+            "PATCH", f"/subscriptions/{subscription_id}", {"scheduled_change": None}
+        )
+
+    async def list_charges(
+        self, customer_id: str, limit: int = 50
+    ) -> list[ProviderCharge]:
+        charges: list[ProviderCharge] = []
+        path = (
+            f"/transactions?customer_id={customer_id}&status={_CHARGE_STATUSES}"
+            f"&order_by=id%5BDESC%5D&per_page={_PAGE_SIZE}"
+        )
+        while len(charges) < limit:
+            body = await self._request("GET", path)
+            charges.extend(charge_from_paddle(t) for t in body.get("data") or [])
+            page = (body.get("meta") or {}).get("pagination") or {}
+            if not page.get("has_more") or not page.get("next"):
+                break
+            path = page["next"].removeprefix(self._base)
+        return charges[:limit]
+
+    async def invoice_url(self, transaction_id: str) -> str:
+        data = await self._call("GET", f"/transactions/{transaction_id}/invoice")
+        url = data.get("url") if isinstance(data, dict) else None
+        if not url:
+            raise BillingProviderError("billing provider returned no invoice url")
+        return url
+
     async def fetch_discount(self, discount_id: str) -> ProviderDiscount:
         data = await self._call("GET", f"/discounts/{discount_id}")
         return ProviderDiscount(
@@ -204,6 +244,8 @@ def subscription_from_paddle(data: dict[str, Any]) -> ProviderSubscription:
     period = data.get("current_billing_period") or {}
     change = data.get("scheduled_change") or {}
     discount = data.get("discount") or {}
+    recurring = (data.get("recurring_transaction_details") or {}).get("totals") or {}
+    cycle = data.get("billing_cycle") or {}
     return ProviderSubscription(
         id=data["id"],
         status=data["status"],
@@ -214,6 +256,56 @@ def subscription_from_paddle(data: dict[str, Any]) -> ProviderSubscription:
         scheduled_cancel=change.get("action") == "cancel",
         canceled_at=_dt(data.get("canceled_at")),
         discount_id=discount.get("id"),
+        next_billed_at=_dt(data.get("next_billed_at")),
+        scheduled_cancel_at=_dt(change.get("effective_at"))
+        if change.get("action") == "cancel"
+        else None,
+        price_amount=_int(recurring.get("grand_total")),
+        currency=recurring.get("currency_code") or data.get("currency_code"),
+        interval=cycle.get("interval"),
+        update_payment_method_url=(data.get("management_urls") or {}).get(
+            "update_payment_method"
+        ),
+    )
+
+
+def _int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def payment_method_from_paddle(payments: list[dict]) -> ProviderPaymentMethod | None:
+    captured = [p for p in payments if p.get("status") == "captured"]
+    if not captured:
+        return None
+    details = captured[-1].get("method_details") or {}
+    kind = details.get("type")
+    if kind == "card":
+        card = details.get("card") or {}
+        return ProviderPaymentMethod("card", card.get("type"), card.get("last4"))
+    if kind == "paypal":
+        return ProviderPaymentMethod("paypal")
+    return ProviderPaymentMethod("other") if kind else None
+
+
+def charge_from_paddle(data: dict[str, Any]) -> ProviderCharge:
+    details = data.get("details") or {}
+    totals = details.get("totals") or {}
+    adjusted = details.get("adjusted_totals") or {}
+    amount = _int(totals.get("grand_total")) or 0
+    items = data.get("items") or []
+    price = (items[0].get("price") or {}) if items else {}
+    return ProviderCharge(
+        id=data["id"],
+        status=data["status"],
+        billed_at=_dt(data.get("billed_at") or data.get("created_at")),
+        amount=amount,
+        currency=totals.get("currency_code") or data.get("currency_code") or "USD",
+        description=price.get("name") or price.get("description") or "spoo.me Pro",
+        refunded=amount > 0 and _int(adjusted.get("grand_total")) == 0,
+        payment_method=payment_method_from_paddle(data.get("payments") or []),
     )
 
 

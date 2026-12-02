@@ -23,6 +23,8 @@ from infrastructure.ops_notify import OpsNotifier
 
 log = get_logger(__name__)
 
+_REFUND_COLOR = 9103397
+
 
 class ContactService:
     """Contact and report form service.
@@ -118,3 +120,38 @@ class ContactService:
             raise AppError("Error sending report, please try again later")
 
         log.info("url_report_sent", short_code=short_code, reason=reason[:50])
+
+    async def send_refund_request(
+        self,
+        *,
+        email: str,
+        user_id: str,
+        transaction_id: str,
+        reason: str | None,
+    ) -> None:
+        """Forward a signed-in customer's refund request to support.
+
+        No captcha: the caller is an authenticated session.
+
+        Raises:
+            AppError: Notification send failed.
+        """
+        sent = await self._notify.send_embed(
+            channel="contact",
+            title="Refund request",
+            color=_REFUND_COLOR,
+            fields=[
+                {"name": "Email", "value": f"```{email}```"},
+                {"name": "User", "value": f"```{user_id}```"},
+                {"name": "Transaction", "value": f"```{transaction_id}```"},
+                {
+                    "name": "Reason",
+                    "value": f"```{(reason or 'none given').replace('```', chr(39) * 3)}```",
+                },
+            ],
+            kind="refund_request",
+        )
+        if not sent:
+            log.error("refund_request_notify_failed", user_id=user_id)
+            raise AppError("Error sending your request, please try again later")
+        log.info("refund_request_sent", user_id=user_id, transaction_id=transaction_id)

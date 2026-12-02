@@ -159,9 +159,8 @@ class TestApiCalls:
         data = json.loads(_fixture("subscription_updated_cancel_scheduled"))["data"]
 
         def handler(request):
-            assert str(request.url).endswith(
-                "/subscriptions/sub_01hv8x29kz0t586xy6zn1a62ny"
-            )
+            assert request.url.path == "/subscriptions/sub_01hv8x29kz0t586xy6zn1a62ny"
+            assert request.url.params["include"] == "recurring_transaction_details"
             return httpx.Response(200, json={"data": data})
 
         sub = await _provider(handler).fetch_subscription(
@@ -198,6 +197,109 @@ class TestApiCalls:
         await _provider(handler).schedule_cancel("sub_1")
         assert seen["url"].endswith("/subscriptions/sub_1/cancel")
         assert seen["body"] == {"effective_from": "next_billing_period"}
+
+    @pytest.mark.asyncio
+    async def test_fetch_subscription_maps_price_after_discount_and_urls(self):
+        data = {
+            **json.loads(_fixture("subscription_updated_cancel_scheduled"))["data"],
+            "next_billed_at": "2027-01-02T19:38:13Z",
+            "management_urls": {"update_payment_method": "https://portal/update"},
+            "recurring_transaction_details": {
+                "totals": {"grand_total": "900", "currency_code": "USD"}
+            },
+        }
+        data["scheduled_change"] = {
+            "action": "cancel",
+            "effective_at": "2027-01-02T19:38:13Z",
+        }
+        sub = await _provider(
+            lambda r: httpx.Response(200, json={"data": data})
+        ).fetch_subscription("sub_1")
+        assert (sub.price_amount, sub.currency, sub.interval) == (900, "USD", "month")
+        assert sub.update_payment_method_url == "https://portal/update"
+        assert sub.scheduled_cancel_at is not None
+        assert sub.next_billed_at is not None
+
+    @pytest.mark.asyncio
+    async def test_unschedule_cancel_clears_the_scheduled_change(self):
+        seen = {}
+
+        def handler(request):
+            seen["method"] = request.method
+            seen["url"] = str(request.url)
+            seen["body"] = json.loads(request.content)
+            return httpx.Response(200, json={"data": {"id": "sub_1"}})
+
+        await _provider(handler).unschedule_cancel("sub_1")
+        assert seen["method"] == "PATCH"
+        assert seen["url"].endswith("/subscriptions/sub_1")
+        assert seen["body"] == {"scheduled_change": None}
+
+    @pytest.mark.asyncio
+    async def test_list_charges_maps_card_and_follows_the_next_page(self):
+        card = {
+            "id": "txn_1",
+            "status": "completed",
+            "billed_at": "2026-12-02T19:38:13Z",
+            "currency_code": "USD",
+            "items": [{"price": {"name": "Pro monthly"}}],
+            "details": {
+                "totals": {"grand_total": "900", "currency_code": "USD"},
+                "adjusted_totals": {"grand_total": "900"},
+            },
+            "payments": [
+                {
+                    "status": "captured",
+                    "method_details": {
+                        "type": "card",
+                        "card": {"type": "visa", "last4": "4242"},
+                    },
+                }
+            ],
+        }
+        refunded = {
+            **card,
+            "id": "txn_2",
+            "details": {
+                "totals": {"grand_total": "900"},
+                "adjusted_totals": {"grand_total": "0"},
+            },
+            "payments": [{"status": "captured", "method_details": {"type": "paypal"}}],
+        }
+        urls = []
+
+        def handler(request):
+            urls.append(str(request.url))
+            if "after=" in str(request.url):
+                return httpx.Response(
+                    200, json={"data": [refunded], "meta": {"pagination": {}}}
+                )
+            nxt = "https://sandbox-api.paddle.com/transactions?after=txn_1&customer_id=ctm_1"
+            return httpx.Response(
+                200,
+                json={
+                    "data": [card],
+                    "meta": {"pagination": {"has_more": True, "next": nxt}},
+                },
+            )
+
+        charges = await _provider(handler).list_charges("ctm_1")
+        assert [c.id for c in charges] == ["txn_1", "txn_2"]
+        assert "status=billed,paid,completed,past_due" in urls[0]
+        assert charges[0].amount == 900
+        assert charges[0].description == "Pro monthly"
+        assert charges[0].refunded is False
+        assert charges[0].payment_method.brand == "visa"
+        assert charges[0].payment_method.last4 == "4242"
+        assert charges[1].refunded is True
+        assert charges[1].payment_method.kind == "paypal"
+
+    @pytest.mark.asyncio
+    async def test_invoice_url_returns_the_temporary_link(self):
+        url = await _provider(
+            lambda r: httpx.Response(200, json={"data": {"url": "https://pdf/x"}})
+        ).invoice_url("txn_1")
+        assert url == "https://pdf/x"
 
     @pytest.mark.asyncio
     async def test_fetch_discount_maps_usage(self):

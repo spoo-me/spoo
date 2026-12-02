@@ -8,6 +8,7 @@ from errors import AuthenticationError, NotConfiguredError
 from services.billing.port import (
     Checkout,
     ProviderAdjustment,
+    ProviderCharge,
     ProviderDiscount,
     ProviderSubscription,
     ProviderTransaction,
@@ -52,4 +53,15 @@ class NullBillingProvider:
         raise NotConfiguredError(_MESSAGE)
 
     async def fetch_discount(self, discount_id: str) -> ProviderDiscount:
+        raise NotConfiguredError(_MESSAGE)
+
+    async def list_charges(
+        self, customer_id: str, limit: int = 50
+    ) -> list[ProviderCharge]:
+        raise NotConfiguredError(_MESSAGE)
+
+    async def invoice_url(self, transaction_id: str) -> str:
+        raise NotConfiguredError(_MESSAGE)
+
+    async def unschedule_cancel(self, subscription_id: str) -> None:
         raise NotConfiguredError(_MESSAGE)

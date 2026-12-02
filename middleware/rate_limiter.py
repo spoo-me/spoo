@@ -79,6 +79,7 @@ class Limits:
 
     # Billing: checkout and portal links are cheap to mint, expensive to spam.
     BILLING_WRITE = "10 per minute"
+    BILLING_READ = "60 per minute"
 
     # Per-user page layouts (client debounces writes)
     LAYOUT_READ = "120 per minute"

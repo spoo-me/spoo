@@ -1,5 +1,5 @@
 """
-The billing provider port: the six calls the rest of the app may make.
+The billing provider port: the calls the rest of the app may make.
 
 Nothing outside ``services/billing`` knows which provider is behind it. The
 provider owns money; this package only turns its facts into subscription
@@ -30,6 +30,31 @@ class ProviderSubscription:
     scheduled_cancel: bool = False
     canceled_at: datetime | None = None
     discount_id: str | None = None
+    next_billed_at: datetime | None = None
+    scheduled_cancel_at: datetime | None = None
+    price_amount: int | None = None
+    currency: str | None = None
+    interval: str | None = None
+    update_payment_method_url: str | None = None
+
+
+@dataclass(frozen=True)
+class ProviderPaymentMethod:
+    kind: str
+    brand: str | None = None
+    last4: str | None = None
+
+
+@dataclass(frozen=True)
+class ProviderCharge:
+    id: str
+    status: str
+    billed_at: datetime | None
+    amount: int
+    currency: str
+    description: str
+    refunded: bool = False
+    payment_method: ProviderPaymentMethod | None = None
 
 
 @dataclass(frozen=True)
@@ -102,3 +127,11 @@ class BillingProvider(Protocol):
     async def cancel_immediately(self, subscription_id: str) -> None: ...
 
     async def fetch_discount(self, discount_id: str) -> ProviderDiscount: ...
+
+    async def list_charges(
+        self, customer_id: str, limit: int = 50
+    ) -> list[ProviderCharge]: ...
+
+    async def invoice_url(self, transaction_id: str) -> str: ...
+
+    async def unschedule_cancel(self, subscription_id: str) -> None: ...

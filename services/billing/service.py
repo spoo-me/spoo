@@ -25,7 +25,10 @@ from errors import (
     BillingProviderError,
     ConflictError,
     InvalidTransitionError,
+    NotCancellableError,
     NotFoundError,
+    NothingToResumeError,
+    RefundWindowClosedError,
 )
 from infrastructure.logging import get_logger
 from repositories.billing_event_repository import BillingEventRepository
@@ -37,7 +40,20 @@ from schemas.models.subscription import (
     SubscriptionProvider,
     SubscriptionStatus,
 )
-from services.billing.port import BillingProvider, WebhookEvent
+from services.billing.port import (
+    BillingProvider,
+    ProviderCharge,
+    ProviderSubscription,
+    WebhookEvent,
+)
+from services.billing.summary import (
+    Invoice,
+    Summary,
+    build_summary,
+    invoices_from,
+    last_settled,
+    refund_eligible_until,
+)
 from services.entitlements.service import EntitlementService
 from services.entitlements.state_machine import SubscriptionEvent, is_noop
 from services.entitlements.terms import GRACE_DAYS, PREPAID_DAYS
@@ -176,6 +192,106 @@ class BillingService:
             raise NotFoundError("no billing account for this user")
         sub_id = sub.provider_ids.get("subscription_id")
         return await self._provider.portal_url(customer_id, [sub_id] if sub_id else [])
+
+    # ── Account: summary, invoices, cancel, resume, refund ───────────────
+
+    async def summary(self, user_id: ObjectId) -> Summary:
+        sub = await self._subs.find_by_user(user_id)
+        customer_id = sub.provider_ids.get("customer_id") if sub else None
+        if sub is None or not customer_id:
+            return Summary()
+        remote = None
+        sub_id = sub.provider_ids.get("subscription_id")
+        if sub.kind is SubscriptionKind.RECURRING and sub_id and _holds_a_term(sub):
+            remote = await self._provider.fetch_subscription(sub_id)
+        charges = await self._provider.list_charges(customer_id)
+        return build_summary(sub, remote, charges)
+
+    async def invoices(self, user_id: ObjectId) -> list[Invoice]:
+        customer_id = await self._customer_id(user_id)
+        if customer_id is None:
+            return []
+        return invoices_from(await self._provider.list_charges(customer_id))
+
+    async def invoice_url(self, user_id: ObjectId, transaction_id: str) -> str:
+        customer_id = await self._customer_id(user_id)
+        if customer_id is None:
+            raise NotFoundError("invoice not found")
+        try:
+            tx = await self._provider.fetch_transaction(transaction_id)
+        except BillingProviderError as exc:
+            raise NotFoundError("invoice not found") from exc
+        if tx.customer_id != customer_id:
+            raise NotFoundError("invoice not found")
+        return await self._provider.invoice_url(transaction_id)
+
+    async def cancel(self, user_id: ObjectId) -> datetime:
+        sub = await self._subs.find_by_user(user_id)
+        sub_id = sub.provider_ids.get("subscription_id") if sub else None
+        if (
+            sub is None
+            or not sub_id
+            or sub.kind is not SubscriptionKind.RECURRING
+            or sub.status is not SubscriptionStatus.ACTIVE
+        ):
+            raise NotCancellableError("this subscription cannot be canceled here")
+        await self._provider.schedule_cancel(sub_id)
+        remote = await self._sync_subscription(sub_id)
+        end = remote.scheduled_cancel_at or remote.current_period_end
+        if end is None:
+            raise BillingProviderError("billing provider returned no cancel date")
+        log.info(
+            "billing_cancel_scheduled", user_id=str(user_id), subscription_id=sub_id
+        )
+        return end
+
+    async def resume(self, user_id: ObjectId) -> None:
+        sub = await self._subs.find_by_user(user_id)
+        sub_id = sub.provider_ids.get("subscription_id") if sub else None
+        if (
+            sub is None
+            or not sub_id
+            or sub.kind is not SubscriptionKind.RECURRING
+            or sub.status is not SubscriptionStatus.CANCEL_AT_PERIOD_END
+        ):
+            raise NothingToResumeError("there is no scheduled cancellation to undo")
+        await self._provider.unschedule_cancel(sub_id)
+        await self._sync_subscription(sub_id)
+        log.info("billing_cancel_revoked", user_id=str(user_id), subscription_id=sub_id)
+
+    async def refund_context(self, user_id: ObjectId) -> ProviderCharge:
+        """The payment a refund request is about; raises when the window is shut."""
+        customer_id = await self._customer_id(user_id)
+        charges = await self._provider.list_charges(customer_id) if customer_id else []
+        last = last_settled(charges)
+        if last is None or refund_eligible_until(charges) is None:
+            raise RefundWindowClosedError(
+                "the refund window for your last payment has closed"
+            )
+        return last
+
+    async def _customer_id(self, user_id: ObjectId) -> str | None:
+        sub = await self._subs.find_by_user(user_id)
+        return sub.provider_ids.get("customer_id") if sub else None
+
+    async def _sync_subscription(self, sub_id: str) -> ProviderSubscription:
+        """Apply the provider's current subscription through the webhook path,
+        so entitlements and the cache move now instead of on delivery."""
+        event = WebhookEvent(
+            event_id=f"api:{secrets.token_hex(8)}",
+            event_type="subscription.updated",
+            occurred_at=datetime.now(timezone.utc),
+            data={"id": sub_id},
+        )
+        lock_key = f"billing:lock:{sub_id}"
+        token = await self._lock(lock_key)
+        if token is None:
+            raise ConflictError("another update for this subscription is in flight")
+        try:
+            await self._apply_subscription(event)
+        finally:
+            await self._unlock(lock_key, token)
+        return await self._provider.fetch_subscription(sub_id)
 
     # ── Webhooks ─────────────────────────────────────────────────────────
 

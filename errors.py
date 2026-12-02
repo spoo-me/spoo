@@ -125,6 +125,24 @@ class ConflictError(AppError):
     error_code = "conflict"
 
 
+class NotCancellableError(ConflictError):
+    """The subscription has no scheduled-cancel step: prepaid, absent or already canceling."""
+
+    error_code = "not_cancellable"
+
+
+class NothingToResumeError(ConflictError):
+    """No scheduled cancel exists to undo."""
+
+    error_code = "nothing_to_resume"
+
+
+class RefundWindowClosedError(ConflictError):
+    """The last payment is outside the refund window or was already refunded."""
+
+    error_code = "refund_window_closed"
+
+
 class InvalidTransitionError(ConflictError):
     """A subscription event arrived in a status it cannot legally change."""
 
