@@ -137,6 +137,7 @@ spoo.me, www.spoo.me {
 	@next {
 		path /about /about/*
 		path /pricing /pricing/*
+		path /upgrade /upgrade/*
 		path /apps /apps/*
 		path /product /product/*
 		path /testimonials /testimonials/*
@@ -228,6 +229,7 @@ Disallow: /" 200
 	@next {
 		path /about /about/*
 		path /pricing /pricing/*
+		path /upgrade /upgrade/*
 		path /apps /apps/*
 		path /testimonials /testimonials/*
 		path /tools /tools/*
