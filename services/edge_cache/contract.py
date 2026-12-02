@@ -38,6 +38,9 @@ class EdgeCacheEntry(BaseModel):
     # Prerendered meta_preview.html (final HTML string, no template syntax).
     # Workers that predate this field ignore it and serve the redirect.
     og_html: str | None = None
+    # True only when the owner's plan records edge-served clicks; absent
+    # means the Worker records nothing (today's behaviour).
+    track: bool | None = None
 
     def to_kv_json(self) -> str:
         """Wire format: absent optionals are omitted, not null — pinned by
@@ -65,6 +68,7 @@ class EdgeCacheGeoEntry(BaseModel):
     # Same semantics as EdgeCacheEntry.og_html: preview bots get the card,
     # everyone else the geo redirect. Keeps hot geo+meta links correct.
     og_html: str | None = None
+    track: bool | None = None
 
     def to_kv_json(self) -> str:
         """Wire format: absent optionals are omitted, not null."""

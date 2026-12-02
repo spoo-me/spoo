@@ -333,6 +333,9 @@ async def _build_runtime(
                         system_domain=settings.system_default_domain,
                         ttl_seconds=edge.ttl_seconds,
                         ttl_jitter_ratio=edge.ttl_jitter_ratio,
+                        entitlements=build_entitlement_service(
+                            db, settings, cache_redis
+                        ),
                     )
                 )
                 log.info(

@@ -34,3 +34,7 @@ class InlineSink:
             clicked_at=event.enqueued_at,
             click_id=event.click_id,
         )
+
+    async def emit_many(self, events: list[ClickEvent]) -> None:
+        for event in events:
+            await self.emit(event)

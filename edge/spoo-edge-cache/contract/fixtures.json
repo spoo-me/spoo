@@ -52,6 +52,20 @@
         "status": 302,
         "location": "https://example.com/p?a=1&b=%20x"
       }
+    },
+    {
+      "name": "tracked redirect (owner records edge clicks)",
+      "key": "cache:spoo.me:tracked1",
+      "value": {
+        "type": "redirect",
+        "url": "https://example.com/tracked",
+        "status": 302,
+        "track": true
+      },
+      "expect": {
+        "status": 302,
+        "location": "https://example.com/tracked"
+      }
     }
   ],
   "geo_entries": [
@@ -119,6 +133,29 @@
         {
           "country": "BR",
           "location": "https://example.com/global"
+        }
+      ]
+    },
+    {
+      "name": "tracked geo redirect",
+      "key": "cache:spoo.me:tracked-geo",
+      "value": {
+        "type": "geo_redirect",
+        "url": "https://example.com/default",
+        "status": 302,
+        "rules": {
+          "IN": "https://example.in/"
+        },
+        "track": true
+      },
+      "cases": [
+        {
+          "country": "IN",
+          "location": "https://example.in/"
+        },
+        {
+          "country": "DE",
+          "location": "https://example.com/default"
         }
       ]
     }

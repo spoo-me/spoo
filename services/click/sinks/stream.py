@@ -33,6 +33,32 @@ class RedisStreamSink:
         self._maxlen = maxlen
         self._fallback = fallback
 
+    async def emit_many(self, events: list[ClickEvent]) -> None:
+        """One pipelined round trip; if it fails the whole batch goes
+        through the per-event path so each click still reaches the fallback."""
+        if not events:
+            return
+        try:
+            async with self._redis.pipeline(transaction=False) as pipe:
+                for event in events:
+                    pipe.xadd(
+                        self._stream,
+                        to_stream_fields(event),
+                        maxlen=self._maxlen,
+                        approximate=True,
+                        ref_policy="ACKED",
+                    )
+                await pipe.execute()
+        except Exception as exc:
+            log.warning(
+                "click_sink_batch_fallback",
+                count=len(events),
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            for event in events:
+                await self.emit(event)
+
     async def emit(self, event: ClickEvent) -> None:
         try:
             # ref_policy="ACKED" (Redis >= 8.2): each XADD also sweeps entries
