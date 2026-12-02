@@ -8,7 +8,7 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import fixtures from "../contract/fixtures.json";
-import worker, { lookupKey } from "../src/index";
+import worker, { type EdgeClickMessage, lookupKey } from "../src/index";
 
 // onUnhandledRequest: "error" is the disableNetConnect() of MSW — any
 // outbound fetch a test didn't arm via expectOriginFetch fails loudly.
@@ -320,5 +320,380 @@ describe("lookupKey routing", () => {
     expect(
       lookupKey(new Request("https://spoo.me/abc", { method: "POST" })),
     ).toBeNull();
+  });
+});
+
+// ── Click tracking ─────────────────────────────────────────────────────
+
+const CHROME_UA = "Mozilla/5.0 (Macintosh) Chrome/126.0";
+
+/** A CLICKS queue stand-in that records what the Worker sends. */
+function clicksSpy(behavior: "ok" | "reject" | "throw" = "ok") {
+  const sent: EdgeClickMessage[] = [];
+  const queue = {
+    send: async (message: EdgeClickMessage) => {
+      if (behavior === "throw") throw new Error("queue down");
+      if (behavior === "reject") return Promise.reject(new Error("queue down"));
+      sent.push(message);
+    },
+  };
+  return { sent, env: { ...env, CLICKS: queue } as unknown as Env };
+}
+
+async function dispatchWith(testEnv: Env, request: Request): Promise<Response> {
+  const ctx = createExecutionContext();
+  const response = await worker.fetch(request as IncomingRequest, testEnv, ctx);
+  await waitOnExecutionContext(ctx);
+  return response;
+}
+
+function trackedRequest(
+  path: string,
+  init: { headers?: Record<string, string>; cf?: object; method?: string } = {},
+): Request {
+  return new Request(`https://spoo.me${path}`, {
+    method: init.method ?? "GET",
+    headers: {
+      "cf-ray": "8a1b2c3d4e5f-LHR",
+      "cf-connecting-ip": "203.0.113.9",
+      "user-agent": CHROME_UA,
+      referer: "https://t.co/abc",
+      ...init.headers,
+    },
+    cf: { country: "DE", city: "Berlin", ...init.cf },
+  } as RequestInit);
+}
+
+describe("click tracking", () => {
+  const redirect = { type: "redirect", url: "https://example.com/d", status: 302 };
+
+  it("queues one message for a tracked redirect", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:trk1",
+      JSON.stringify({ ...redirect, track: true }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+    const before = Date.now();
+
+    const response = await dispatchWith(testEnv, trackedRequest("/trk1"));
+
+    expect(response.status).toBe(302);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      host: "spoo.me",
+      code: "trk1",
+      ray: "8a1b2c3d4e5f-LHR",
+      ip: "203.0.113.9",
+      ua: CHROME_UA,
+      referer: "https://t.co/abc",
+      country: "DE",
+      city: "Berlin",
+      resolved_country: null,
+      geo_matched: false,
+      utm_source: null,
+      utm_medium: null,
+      utm_campaign: null,
+    });
+    expect(sent[0].ts).toBeGreaterThanOrEqual(before);
+  });
+
+  it("carries utm params from the query string", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:trkutm",
+      JSON.stringify({ ...redirect, track: true }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    await dispatchWith(
+      testEnv,
+      trackedRequest("/trkutm?utm_source=news&utm_medium=email&utm_campaign=dec"),
+    );
+
+    expect(sent[0]).toMatchObject({
+      utm_source: "news",
+      utm_medium: "email",
+      utm_campaign: "dec",
+    });
+  });
+
+  it("uses the canonical host and the decoded emoji code", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:🚀🚀",
+      JSON.stringify({ ...redirect, track: true }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    const request = new Request(
+      `https://www.spoo.me/${encodeURIComponent("🚀🚀")}`,
+      { headers: { "cf-ray": "r-emoji" } },
+    );
+    await dispatchWith(testEnv, request);
+
+    expect(sent[0]).toMatchObject({ host: "spoo.me", code: "🚀🚀" });
+  });
+
+  it("records the geo decision on a tracked geo redirect", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:trkgeo",
+      JSON.stringify({
+        type: "geo_redirect",
+        url: "https://example.com/default",
+        status: 302,
+        rules: { IN: "https://example.in/" },
+        track: true,
+      }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    await dispatchWith(testEnv, trackedRequest("/trkgeo", { cf: { country: "IN" } }));
+    await dispatchWith(
+      testEnv,
+      trackedRequest("/trkgeo", {
+        cf: { country: "DE" },
+        headers: { "cf-ray": "r2" },
+      }),
+    );
+
+    expect(sent[0]).toMatchObject({ resolved_country: "IN", geo_matched: true });
+    expect(sent[1]).toMatchObject({ resolved_country: "DE", geo_matched: false });
+  });
+
+  it("queues nothing when track is absent or false", async () => {
+    await env.EDGE_CACHE.put("cache:spoo.me:plain1", JSON.stringify(redirect));
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:plain2",
+      JSON.stringify({ ...redirect, track: false }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    await dispatchWith(testEnv, trackedRequest("/plain1"));
+    await dispatchWith(testEnv, trackedRequest("/plain2"));
+
+    expect(sent).toHaveLength(0);
+  });
+
+  it("queues nothing for HEAD", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:trkhead",
+      JSON.stringify({ ...redirect, track: true }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    const response = await dispatchWith(
+      testEnv,
+      trackedRequest("/trkhead", { method: "HEAD" }),
+    );
+
+    expect(response.status).toBe(302);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("queues nothing for an og_html preview response", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:trkog",
+      JSON.stringify({ ...redirect, track: true, og_html: "<html>card</html>" }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    const response = await dispatchWith(
+      testEnv,
+      trackedRequest("/trkog", { headers: { "user-agent": "facebookexternalhit/1.1" } }),
+    );
+
+    expect(await response.text()).toContain("card");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("still tracks a human on an entry that carries og_html", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:trkog2",
+      JSON.stringify({ ...redirect, track: true, og_html: "<html>card</html>" }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    const response = await dispatchWith(testEnv, trackedRequest("/trkog2"));
+
+    expect(response.status).toBe(302);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("queues nothing without a cf-ray to dedupe on", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:noray",
+      JSON.stringify({ ...redirect, track: true }),
+    );
+    const { sent, env: testEnv } = clicksSpy();
+
+    const response = await dispatchWith(
+      testEnv,
+      new Request("https://spoo.me/noray"),
+    );
+
+    expect(response.status).toBe(302);
+    expect(sent).toHaveLength(0);
+  });
+
+  for (const behavior of ["throw", "reject"] as const) {
+    it(`a queue that ${behavior}s never affects the redirect`, async () => {
+      await env.EDGE_CACHE.put(
+        "cache:spoo.me:trkfail",
+        JSON.stringify({ ...redirect, track: true }),
+      );
+      const { env: testEnv } = clicksSpy(behavior);
+
+      const response = await dispatchWith(testEnv, trackedRequest("/trkfail"));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe("https://example.com/d");
+      expect(response.headers.get("X-Spoo-Edge")).toBe("hit");
+    });
+  }
+});
+
+describe("click delivery", () => {
+  const message: EdgeClickMessage = {
+    host: "spoo.me",
+    code: "abc",
+    ts: 1_780_000_000_000,
+    ray: "r1-LHR",
+    ip: "203.0.113.9",
+    ua: "UA",
+    referer: null,
+    country: "DE",
+    city: null,
+    resolved_country: null,
+    geo_matched: false,
+    utm_source: null,
+    utm_medium: null,
+    utm_campaign: null,
+  };
+
+  function fakeBatch(bodies: EdgeClickMessage[]) {
+    const calls = { ackAll: 0, retryAll: 0 };
+    const batch = {
+      queue: "edge-clicks-local",
+      messages: bodies.map((body, i) => ({ id: String(i), body })),
+      ackAll: () => void calls.ackAll++,
+      retryAll: () => void calls.retryAll++,
+    } as unknown as MessageBatch<EdgeClickMessage>;
+    return { batch, calls };
+  }
+
+  async function deliver(batch: MessageBatch<EdgeClickMessage>, testEnv: Env = env) {
+    await worker.queue(batch, testEnv);
+  }
+
+  async function hmacHex(secret: string, payload: string) {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+    return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  it("posts one signed batch to origin and acks on 2xx", async () => {
+    let seen: { headers: Headers; body: string } | undefined;
+    server.use(
+      http.post("http://localhost:8000/internal/v1/edge-clicks", async ({ request }) => {
+        seen = { headers: request.headers, body: await request.text() };
+        return HttpResponse.json({ accepted: 2, duplicate: 0, skipped: 0 });
+      }),
+    );
+    const { batch, calls } = fakeBatch([message, { ...message, ray: "r2-LHR" }]);
+
+    await deliver(batch);
+
+    expect(calls).toEqual({ ackAll: 1, retryAll: 0 });
+    expect(JSON.parse(seen!.body).clicks).toHaveLength(2);
+    const timestamp = seen!.headers.get("X-Spoo-Edge-Timestamp")!;
+    expect(Math.abs(Date.now() / 1000 - Number(timestamp))).toBeLessThan(10);
+    expect(seen!.headers.get("X-Spoo-Edge-Key-Id")).toBe("k1");
+    expect(seen!.headers.get("X-Spoo-Edge-Signature")).toBe(
+      await hmacHex("test-secret", `${timestamp}.${seen!.body}`),
+    );
+  });
+
+  it("retries the batch on a 5xx", async () => {
+    server.use(
+      http.post("http://localhost:8000/internal/v1/edge-clicks", () =>
+        HttpResponse.text("boom", { status: 503 }),
+      ),
+    );
+    const { batch, calls } = fakeBatch([message]);
+
+    await deliver(batch);
+
+    expect(calls).toEqual({ ackAll: 0, retryAll: 1 });
+  });
+
+  it("retries the batch on a network error", async () => {
+    server.use(
+      http.post("http://localhost:8000/internal/v1/edge-clicks", () =>
+        HttpResponse.error(),
+      ),
+    );
+    const { batch, calls } = fakeBatch([message]);
+
+    await deliver(batch);
+
+    expect(calls).toEqual({ ackAll: 0, retryAll: 1 });
+  });
+
+  for (const status of [401, 403, 404]) {
+    it(`retries the batch on a ${status} so config errors dead-letter`, async () => {
+      server.use(
+        http.post("http://localhost:8000/internal/v1/edge-clicks", () =>
+          HttpResponse.json({ error: "nope" }, { status }),
+        ),
+      );
+      const { batch, calls } = fakeBatch([message]);
+
+      await deliver(batch);
+
+      expect(calls).toEqual({ ackAll: 0, retryAll: 1 });
+    });
+  }
+
+  for (const status of [400, 413, 422]) {
+    it(`acks and drops the batch on a ${status}`, async () => {
+      server.use(
+        http.post("http://localhost:8000/internal/v1/edge-clicks", () =>
+          HttpResponse.json({ error: "bad body" }, { status }),
+        ),
+      );
+      const { batch, calls } = fakeBatch([message]);
+
+      await deliver(batch);
+
+      expect(calls).toEqual({ ackAll: 1, retryAll: 0 });
+    });
+  }
+
+  it("targets ORIGIN_OVERRIDE when set", async () => {
+    let hit = false;
+    server.use(
+      http.post("http://127.0.0.1:8010/internal/v1/edge-clicks", () => {
+        hit = true;
+        return HttpResponse.json({});
+      }),
+    );
+    const { batch, calls } = fakeBatch([message]);
+
+    await deliver(batch, { ...env, ORIGIN_OVERRIDE: "http://127.0.0.1:8010" } as Env);
+
+    expect(hit).toBe(true);
+    expect(calls.ackAll).toBe(1);
+  });
+
+  it("retries without calling origin when the secret is missing", async () => {
+    const { batch, calls } = fakeBatch([message]);
+
+    await deliver(batch, { ...env, EDGE_CLICKS_SECRET: "" } as Env);
+
+    expect(calls).toEqual({ ackAll: 0, retryAll: 1 });
   });
 });

@@ -35,6 +35,31 @@ npm run deploy:beta    # → beta.spoo.me/*
 npm run deploy:production
 ```
 
+## Click tracking (Pro links)
+
+Entries with `track: true` (stamped at promotion when the owner has full
+tracking) make the Worker queue one message per edge-served GET redirect
+on the `CLICKS` queue. The same Worker consumes the queue and POSTs each
+batch to `${ORIGIN}/internal/v1/edge-clicks`, signed with HMAC-SHA256 over
+`{timestamp}.{body}` using `EDGE_CLICKS_SECRET`. Origin dedupes on the
+cf-ray, re-checks the owner's plan and writes to the click stream. The
+message carries the utm_* query params. 400/413/422 drop the batch; any other
+failure (5xx, 401/403/404, network) retries and ends in the dead letter queue.
+
+One-time setup per environment:
+
+```bash
+npx wrangler queues create spoo-edge-clicks-dlq
+npx wrangler queues create spoo-edge-clicks
+npx wrangler secret put EDGE_CLICKS_SECRET --env production
+```
+
+The origin needs the same secret under its key id:
+`EDGE_CACHE_CLICKS_SECRETS='{"k1":"<secret>"}'`. To rotate, add a second
+id on origin, change `EDGE_CLICKS_KEY_ID` and the secret on the Worker,
+then drop the old id. Queues need the Workers Paid plan. For `npm run dev`
+the queue is simulated locally and `ORIGIN_OVERRIDE` redirects the POST.
+
 ## Local FULL loop — automatic promotion (zero cloud)
 
 The real promotion action can write into wrangler dev's local KV via the
