@@ -28,7 +28,9 @@ from shared.tags import TAGS_MAX_PER_LINK, normalise_tags
 from shared.url_utils import normalise_fqdn
 from shared.validators import normalise_object_ids
 
-ALLOWED_SORT_FIELDS = frozenset({"created_at", "last_click", "total_clicks"})
+ALLOWED_SORT_FIELDS = frozenset(
+    {"created_at", "last_click", "total_clicks", "qr_scans"}
+)
 
 _GEO_URL_MAX_LENGTH = 8192  # same bound as long_url
 
@@ -633,7 +635,7 @@ class ListUrlsQuery(RequestBase):
         description="Items per page (default: 20, max: 100)",
         examples=[20],
     )
-    sort_by: Literal["created_at", "last_click", "total_clicks"] = Field(
+    sort_by: Literal["created_at", "last_click", "total_clicks", "qr_scans"] = Field(
         default="created_at",
         alias="sortBy",
         description="Field to sort by",

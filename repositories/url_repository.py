@@ -900,13 +900,18 @@ class UrlRepository(BaseRepository[UrlV2Doc]):
         url_id: ObjectId,
         last_click_time: datetime | None = None,
         increment: int = 1,
+        scan: bool = False,
     ) -> None:
-        """Atomically increment total_clicks and update last_click timestamp."""
+        """Atomically increment total_clicks (and qr_scans for a QR scan) and
+        update last_click timestamp."""
         click_time = last_click_time or datetime.now(timezone.utc)
+        inc = {"total_clicks": increment}
+        if scan:
+            inc["qr_scans"] = increment
         await self._update(
             {"_id": url_id},
             {
-                "$inc": {"total_clicks": increment},
+                "$inc": inc,
                 # $max: a retried older event must not move last_click backwards.
                 "$max": {"last_click": click_time},
             },

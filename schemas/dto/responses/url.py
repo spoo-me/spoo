@@ -325,6 +325,7 @@ class UrlListItem(ResponseBase):
     block_bots: bool | None = None
     password_set: bool
     total_clicks: int | None = None
+    qr_scans: int = 0
     last_click: datetime | None = None
     domain: str | None = None
     geo_rules: dict[str, str] | None = None
@@ -360,6 +361,7 @@ class UrlListItem(ResponseBase):
             block_bots=bool(doc.block_bots) if doc.block_bots is not None else None,
             password_set=doc.password is not None,
             total_clicks=doc.total_clicks,
+            qr_scans=doc.qr_scans,
             last_click=_ensure_utc(doc.last_click),
             domain=doc.domain,
             geo_rules=doc.geo_rules,

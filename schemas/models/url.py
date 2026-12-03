@@ -290,6 +290,8 @@ class UrlV2Doc(MongoBaseModel):
     private_stats: bool | None = True  # None for anonymous/unowned URLs
     meta_tags: LinkMetaTags | None = None
     total_clicks: int = Field(default=0, ge=0)
+    # Counted since scan tracking shipped; part of total_clicks, not extra.
+    qr_scans: int = Field(default=0, ge=0)
     last_click: datetime | None = None
     updated_at: datetime | None = None
     # Claim tokens: sha256 of the one-time bearer token minted on anonymous

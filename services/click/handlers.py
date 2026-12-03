@@ -131,7 +131,7 @@ class V2ClickHandler:
 
         await self._click_repo.insert(click_doc.to_mongo())
         await self._url_repo.increment_clicks(
-            url_id, last_click_time=context.clicked_at
+            url_id, last_click_time=context.clicked_at, scan=context.trigger == "qr"
         )
 
         if should_sample("url_redirect"):

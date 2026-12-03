@@ -2242,7 +2242,8 @@
               "enum": [
                 "created_at",
                 "last_click",
-                "total_clicks"
+                "total_clicks",
+                "qr_scans"
               ],
               "type": "string",
               "description": "Field to sort by",
@@ -19333,6 +19334,11 @@
               }
             ],
             "title": "Total Clicks"
+          },
+          "qr_scans": {
+            "type": "integer",
+            "title": "Qr Scans",
+            "default": 0
           },
           "last_click": {
             "anyOf": [
