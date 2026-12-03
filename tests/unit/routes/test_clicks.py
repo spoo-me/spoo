@@ -192,7 +192,8 @@ class TestStreamRoute:
 
         assert resp.status_code == 200
         assert resp.headers["content-type"].startswith("text/event-stream")
-        assert resp.headers["cache-control"] == "no-cache"
+        # no-transform keeps compressing proxies (Next, Cloudflare) from buffering it.
+        assert resp.headers["cache-control"] == "no-cache, no-transform"
         assert resp.headers["x-accel-buffering"] == "no"
         assert resp.text == "".join(frames)
 

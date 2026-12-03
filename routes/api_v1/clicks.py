@@ -100,7 +100,7 @@ async def stream_clicks_v1(
             link=link, is_disconnected=request.is_disconnected, recheck=recheck
         ),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 
