@@ -16,9 +16,10 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from schemas.models.base import MongoBaseModel
+from schemas.models.qr_style import QrLogoDoc
 
 
 class UserStatus(str, Enum):
@@ -130,3 +131,4 @@ class UserDoc(MongoBaseModel):
     # R2 owner-key prefix, pinned on first upload so SECRET_KEY rotations
     # can't hide the objects from erasure sweeps. Null until first upload.
     storage_prefix: str | None = None
+    qr_logos: list[QrLogoDoc] = Field(default_factory=list)

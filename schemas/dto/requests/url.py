@@ -21,6 +21,7 @@ from pydantic import (
 
 from schemas.dto.base import RequestBase
 from schemas.dto.requests._descriptions import LIST_URLS_FILTER_DESC
+from schemas.dto.requests.qr_style import QrStyleRequest
 from schemas.models.url import UrlStatus
 from shared.datetime_utils import parse_datetime
 from shared.emoji_policy import is_emoji_only_shape
@@ -374,6 +375,13 @@ class CreateUrlRequest(RequestBase):
     meta_tags: MetaTagsRequest | None = Field(
         default=None, description=_META_TAGS_FIELD_DESC
     )
+    qr_style: QrStyleRequest | None = Field(
+        default=None,
+        description=(
+            "How this link's QR code looks, overriding the account's QR style. "
+            "On update, pass `null` to go back to the account style."
+        ),
+    )
 
     @field_validator("alias")
     @classmethod
@@ -550,6 +558,13 @@ class UpdateUrlRequest(RequestBase):
     )
     meta_tags: MetaTagsRequest | None = Field(
         default=None, description=_META_TAGS_FIELD_DESC
+    )
+    qr_style: QrStyleRequest | None = Field(
+        default=None,
+        description=(
+            "How this link's QR code looks, overriding the account's QR style. "
+            "On update, pass `null` to go back to the account style."
+        ),
     )
 
     @field_validator("alias")

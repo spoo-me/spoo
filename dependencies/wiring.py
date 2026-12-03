@@ -115,6 +115,7 @@ from services.profile_picture_service import ProfilePictureService
 from services.public_link_resolver import PublicLinkResolver
 from services.public_preview_service import PublicPreviewService
 from services.public_stats_service import PublicStatsService
+from services.qr_logo_service import QrLogoService
 from services.report_intake_service import ReportIntakeService
 from services.safety import (
     CARRIER_FEEDS,
@@ -997,6 +998,12 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         app.state.email_provider,
     )
     app.state.profile_picture_service = ProfilePictureService(
+        user_repo,
+        r2_storage=r2_storage,
+        upload_max_bytes=r2.upload_max_bytes,
+        key_secret=settings.secret_key,
+    )
+    app.state.qr_logo_service = QrLogoService(
         user_repo,
         r2_storage=r2_storage,
         upload_max_bytes=r2.upload_max_bytes,

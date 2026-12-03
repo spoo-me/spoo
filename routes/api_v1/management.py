@@ -19,6 +19,7 @@ from dependencies import (
     CustomDomainSvc,
     Entitled,
     FeatureFlagSvc,
+    QrLogoSvc,
     Settings,
     TagSvc,
     UrlSvc,
@@ -44,6 +45,7 @@ from services.feature_flag_service import (
     GEO_TARGETING_FLAG,
     LINK_SCHEDULING_FLAG,
     META_TAGS_FLAG,
+    QR_CUSTOM_LOGO_FLAG,
 )
 from shared.ip_utils import get_client_ip
 
@@ -109,6 +111,7 @@ async def update_url_v1(
     ],
     body: UpdateUrlRequest,
     url_service: UrlSvc,
+    qr_logos: QrLogoSvc,
     tag_service: TagSvc,
     custom_domain_service: CustomDomainSvc,
     settings: Settings,
@@ -160,6 +163,10 @@ async def update_url_v1(
     # (null) never is.
     if "meta_tags" in body.model_fields_set and body.meta_tags is not None:
         await flag_svc.require(META_TAGS_FLAG, user, entitlements=entitlements)
+    if body.qr_style is not None and body.qr_style.to_model().needs_pro:
+        await flag_svc.require(QR_CUSTOM_LOGO_FLAG, user, entitlements=entitlements)
+        if body.qr_style.logo == "custom":
+            await qr_logos.require_owned(user.user_id, body.qr_style.logo_url)
     if body.starts_at is not None or body.pre_start_url:
         await flag_svc.require(LINK_SCHEDULING_FLAG, user, entitlements=entitlements)
     # Verify domain ownership at the edge so the service can stay opaque about

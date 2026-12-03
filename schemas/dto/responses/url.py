@@ -20,6 +20,7 @@ from bson import ObjectId
 from pydantic import Field
 
 from schemas.dto.base import ResponseBase
+from schemas.dto.responses.qr_style import QrStyleResponse
 from schemas.dto.responses.tag import TagRef
 from schemas.models.base import ANONYMOUS_OWNER_ID
 from schemas.models.tag import TagDoc
@@ -149,6 +150,10 @@ class UrlResponse(ResponseBase):
     meta_tags: MetaTagsResponse | None = Field(
         default=None, description="Custom social preview, if configured."
     )
+    qr_style: QrStyleResponse | None = Field(
+        default=None,
+        description="This link's own QR style; null means the account style.",
+    )
     claim_token: str | None = Field(
         default=None,
         description=(
@@ -192,6 +197,7 @@ class UrlResponse(ResponseBase):
             tags=_tag_refs(doc, tag_refs),
             ab_variants=AbVariantResponse.from_model(doc.ab_variants),
             meta_tags=MetaTagsResponse.from_model(doc.meta_tags),
+            qr_style=QrStyleResponse.from_model(doc.qr_style),
             claim_token=claim_token,
         )
 
@@ -274,6 +280,10 @@ class UpdateUrlResponse(ResponseBase):
     meta_tags: MetaTagsResponse | None = Field(
         default=None, description="Custom social preview, if configured."
     )
+    qr_style: QrStyleResponse | None = Field(
+        default=None,
+        description="This link's own QR style; null means the account style.",
+    )
 
     @classmethod
     def from_doc(
@@ -299,6 +309,7 @@ class UpdateUrlResponse(ResponseBase):
             ab_variants=AbVariantResponse.from_model(doc.ab_variants),
             updated_at=to_unix_timestamp(doc.updated_at, default=0),
             meta_tags=MetaTagsResponse.from_model(doc.meta_tags),
+            qr_style=QrStyleResponse.from_model(doc.qr_style),
         )
 
 
@@ -333,6 +344,7 @@ class UrlListItem(ResponseBase):
     tags: list[TagRef] = Field(default_factory=list)
     ab_variants: list[AbVariantResponse] | None = None
     meta_tags: MetaTagsResponse | None = None
+    qr_style: QrStyleResponse | None = None
 
     @classmethod
     def from_doc(
@@ -369,6 +381,7 @@ class UrlListItem(ResponseBase):
             tags=_tag_refs(doc, tag_refs),
             ab_variants=AbVariantResponse.from_model(doc.ab_variants),
             meta_tags=MetaTagsResponse.from_model(doc.meta_tags),
+            qr_style=QrStyleResponse.from_model(doc.qr_style),
         )
 
 

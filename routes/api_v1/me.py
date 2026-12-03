@@ -31,6 +31,7 @@ from dependencies import (
     JwtUser,
     PageLayoutSvc,
     ProfilePictureSvc,
+    QrLogoSvc,
     UserRepo,
 )
 from errors import ForbiddenError
@@ -42,6 +43,7 @@ from schemas.dto.requests.profile_pictures import (
     SetProfilePictureRequest,
     UploadProfilePictureRequest,
 )
+from schemas.dto.requests.qr_style import QrLogoUploadRequest
 from schemas.dto.responses.account import AccountDeletionResponse
 from schemas.dto.responses.entitlements import (
     EntitlementsResponse,
@@ -55,6 +57,8 @@ from schemas.dto.responses.profile_pictures import (
     AvailablePicturesResponse,
     ProfilePictureMessageResponse,
 )
+from schemas.dto.responses.qr_style import QrLogoListResponse, QrLogoResponse
+from services.feature_flag_service import QR_CUSTOM_LOGO_FLAG
 from services.features.catalog import Plan, int_features
 
 router = APIRouter(prefix="/me", tags=["Me"])
@@ -372,3 +376,64 @@ async def unset_profile_picture(
     """
     await svc.unset_picture(user.user_id)
     return ProfilePictureMessageResponse(message="Profile picture removed")
+
+
+@router.get(
+    "/qr-logos",
+    responses=AUTH_RESPONSES,
+    operation_id="listQrLogos",
+    summary="List QR Logos",
+)
+@limiter.limit(Limits.LAYOUT_READ)
+async def list_qr_logos(
+    request: Request, user: JwtUser, qr_logos: QrLogoSvc
+) -> QrLogoListResponse:
+    """The logos you have uploaded for the middle of your QR codes.
+
+    **Authentication**: Required.
+    """
+    logos = await qr_logos.list(user.user_id)
+    return QrLogoListResponse(logos=[QrLogoResponse.from_doc(x) for x in logos])
+
+
+@router.post(
+    "/qr-logos",
+    responses=AUTH_RESPONSES,
+    operation_id="addQrLogo",
+    summary="Upload QR Logo",
+)
+@limiter.limit(Limits.PROFILE_PICTURE_UPLOAD)
+async def add_qr_logo(
+    request: Request,
+    body: QrLogoUploadRequest,
+    user: JwtUser,
+    entitlements: Entitled,
+    flag_svc: FeatureFlagSvc,
+    qr_logos: QrLogoSvc,
+) -> QrLogoResponse:
+    """Upload a logo for your QR codes. Uploading the same image again
+    returns the logo it already made.
+
+    **Authentication**: Required. **Plan**: Pro.
+    """
+    await flag_svc.require(QR_CUSTOM_LOGO_FLAG, user, entitlements=entitlements)
+    logo = await qr_logos.add(user.user_id, body.image, body.name)
+    return QrLogoResponse.from_doc(logo)
+
+
+@router.delete(
+    "/qr-logos/{logo_id}",
+    responses=AUTH_RESPONSES,
+    operation_id="deleteQrLogo",
+    summary="Remove QR Logo",
+    status_code=204,
+)
+@limiter.limit(Limits.PROFILE_PICTURE_UPLOAD)
+async def delete_qr_logo(
+    request: Request, logo_id: str, user: JwtUser, qr_logos: QrLogoSvc
+) -> None:
+    """Remove a logo from your list. Links already using it keep it.
+
+    **Authentication**: Required.
+    """
+    await qr_logos.remove(user.user_id, logo_id)

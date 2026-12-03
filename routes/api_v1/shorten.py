@@ -21,6 +21,7 @@ from dependencies import (
     CustomDomainSvc,
     Entitled,
     FeatureFlagSvc,
+    QrLogoSvc,
     Settings,
     TagSvc,
     UrlSvc,
@@ -37,6 +38,7 @@ from services.feature_flag_service import (
     GEO_TARGETING_FLAG,
     LINK_SCHEDULING_FLAG,
     META_TAGS_FLAG,
+    QR_CUSTOM_LOGO_FLAG,
 )
 from shared.client_tag import CLIENT_TAG_HEADER, first_party_client
 from shared.ip_utils import get_client_ip
@@ -65,6 +67,7 @@ async def shorten_v1(
     settings: Settings,
     flag_svc: FeatureFlagSvc,
     entitlements: Entitled,
+    qr_logos: QrLogoSvc,
     user: CurrentUser | None = Depends(optional_scopes_verified(SHORTEN_SCOPES)),  # noqa: B008
 ) -> UrlResponse:
     """Create a new shortened URL.
@@ -128,6 +131,13 @@ async def shorten_v1(
         if user is None:
             raise AuthenticationError("Authentication required to set meta_tags")
         await flag_svc.require(META_TAGS_FLAG, user, entitlements=entitlements)
+
+    if body.qr_style is not None and body.qr_style.to_model().needs_pro:
+        if user is None:
+            raise AuthenticationError("Authentication required to change the QR logo")
+        await flag_svc.require(QR_CUSTOM_LOGO_FLAG, user, entitlements=entitlements)
+        if body.qr_style.logo == "custom":
+            await qr_logos.require_owned(user.user_id, body.qr_style.logo_url)
 
     if body.starts_at is not None or body.pre_start_url:
         if user is None:

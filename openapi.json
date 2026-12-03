@@ -10595,6 +10595,284 @@
         }
       }
     },
+    "/api/v1/me/qr-logos": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "List QR Logos",
+        "description": "The logos you have uploaded for the middle of your QR codes.\n\n**Authentication**: Required.",
+        "operationId": "listQrLogos",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrLogoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Upload QR Logo",
+        "description": "Upload a logo for your QR codes. Uploading the same image again\nreturns the logo it already made.\n\n**Authentication**: Required. **Plan**: Pro.",
+        "operationId": "addQrLogo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrLogoUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrLogoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/qr-logos/{logo_id}": {
+      "delete": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Remove QR Logo",
+        "description": "Remove a logo from your list. Links already using it keep it.\n\n**Authentication**: Required.",
+        "operationId": "deleteQrLogo",
+        "parameters": [
+          {
+            "name": "logo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Logo Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plans": {
       "get": {
         "tags": [
@@ -14764,6 +15042,17 @@
               }
             ],
             "description": "Custom social preview served to link-preview crawlers (WhatsApp, Discord, Slack, iMessage, \u2026). The object replaces the whole setting; on PATCH pass null to remove. Requires a verified account with the feature enabled. Note: platforms cache previews for ~7-30 days \u2014 edits propagate slowly (the Facebook Sharing Debugger, LinkedIn Post Inspector, and Telegram's @WebpageBot force a refresh)."
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this link's QR code looks, overriding the account's QR style. On update, pass `null` to go back to the account style."
           }
         },
         "type": "object",
@@ -17474,6 +17763,197 @@
         ],
         "title": "PutLayoutRequest"
       },
+      "QrLogoListResponse": {
+        "properties": {
+          "logos": {
+            "items": {
+              "$ref": "#/components/schemas/QrLogoResponse"
+            },
+            "type": "array",
+            "title": "Logos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "logos"
+        ],
+        "title": "QrLogoListResponse"
+      },
+      "QrLogoResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "name"
+        ],
+        "title": "QrLogoResponse"
+      },
+      "QrLogoUploadRequest": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "description": "The logo as a base64 data URI (png, jpeg or webp), up to 512 KB."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name",
+            "description": "A label to tell logos apart.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "QrLogoUploadRequest"
+      },
+      "QrStyleRequest": {
+        "properties": {
+          "dot_style": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded",
+              "extra-rounded"
+            ],
+            "title": "Dot Style",
+            "description": "Shape of each module.",
+            "default": "square"
+          },
+          "marker_border": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded-square",
+              "circle"
+            ],
+            "title": "Marker Border",
+            "description": "Shape of the three corner markers.",
+            "default": "rounded-square"
+          },
+          "marker_center": {
+            "type": "string",
+            "enum": [
+              "square",
+              "circle"
+            ],
+            "title": "Marker Center",
+            "description": "Shape inside each corner marker.",
+            "default": "circle"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Color",
+            "description": "Ink color as #RRGGBB. The background is always white.",
+            "default": "#1B1B1F"
+          },
+          "logo": {
+            "type": "string",
+            "enum": [
+              "spoo",
+              "none",
+              "custom"
+            ],
+            "title": "Logo",
+            "description": "Center mark: `spoo`, `none`, or `custom` (one of your uploaded logos, named by `logo_url`). Anything but `spoo` needs the Pro plan.",
+            "default": "spoo"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url",
+            "description": "With `logo: custom`, the `url` of one of your logos from GET /me/qr-logos."
+          }
+        },
+        "type": "object",
+        "title": "QrStyleRequest"
+      },
+      "QrStyleResponse": {
+        "properties": {
+          "dot_style": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded",
+              "extra-rounded"
+            ],
+            "title": "Dot Style"
+          },
+          "marker_border": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded-square",
+              "circle"
+            ],
+            "title": "Marker Border"
+          },
+          "marker_center": {
+            "type": "string",
+            "enum": [
+              "square",
+              "circle"
+            ],
+            "title": "Marker Center"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "logo": {
+            "type": "string",
+            "enum": [
+              "spoo",
+              "none",
+              "custom"
+            ],
+            "title": "Logo"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dot_style",
+          "marker_border",
+          "marker_center",
+          "color",
+          "logo"
+        ],
+        "title": "QrStyleResponse"
+      },
       "RefreshResponse": {
         "properties": {
           "access_token": {
@@ -18825,6 +19305,17 @@
               }
             ],
             "description": "Custom social preview served to link-preview crawlers (WhatsApp, Discord, Slack, iMessage, \u2026). The object replaces the whole setting; on PATCH pass null to remove. Requires a verified account with the feature enabled. Note: platforms cache previews for ~7-30 days \u2014 edits propagate slowly (the Facebook Sharing Debugger, LinkedIn Post Inspector, and Telegram's @WebpageBot force a refresh)."
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this link's QR code looks, overriding the account's QR style. On update, pass `null` to go back to the account style."
           }
         },
         "type": "object",
@@ -19073,6 +19564,17 @@
               }
             ],
             "description": "Custom social preview, if configured."
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This link's own QR style; null means the account style."
           }
         },
         "type": "object",
@@ -19418,6 +19920,16 @@
                 "type": "null"
               }
             ]
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -19628,6 +20140,17 @@
               }
             ],
             "description": "Custom social preview, if configured."
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This link's own QR style; null means the account style."
           },
           "claim_token": {
             "anyOf": [

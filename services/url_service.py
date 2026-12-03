@@ -472,6 +472,16 @@ async def _handle_meta_tags(
     ).model_dump()
 
 
+async def _handle_qr_style(
+    request: UpdateUrlRequest, existing: UrlV2Doc, ops: dict, service: UrlService
+) -> None:
+    if "qr_style" not in request.model_fields_set:
+        return
+    style = request.qr_style.to_model() if request.qr_style else None
+    if style != existing.qr_style:
+        ops["qr_style"] = style.model_dump() if style else None
+
+
 async def _handle_tag_ids(
     request: UpdateUrlRequest, existing: UrlV2Doc, ops: dict, service: UrlService
 ) -> None:
@@ -522,6 +532,7 @@ FIELD_HANDLERS: dict[str, Callable[..., Awaitable[None]]] = {
     # Must follow long_url — the handler validates against ops["long_url"]
     # when the destination changes in the same request.
     "meta_tags": _handle_meta_tags,
+    "qr_style": _handle_qr_style,
 }
 
 
@@ -1163,6 +1174,7 @@ class UrlService:
             private_stats=private_stats,
             total_clicks=0,
             last_click=None,
+            qr_style=request.qr_style.to_model() if request.qr_style else None,
             meta_tags=(
                 LinkMetaTags(
                     title=meta_req.title,

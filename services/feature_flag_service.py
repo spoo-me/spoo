@@ -67,6 +67,7 @@ WEBHOOKS_FLAG = "webhooks"
 EXPIRED_FALLBACK_FLAG = "expired_fallback"
 LINK_SCHEDULING_FLAG = "link_scheduling"
 LIVE_CLICK_STREAM_FLAG = "live_click_stream"
+QR_CUSTOM_LOGO_FLAG = "qr_custom_logo"
 
 # Every BOOL feature in the catalog is exposed to clients via
 # GET /api/v1/me/entitlements so frontends can decide what to render.

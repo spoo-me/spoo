@@ -39,6 +39,7 @@ from services.page_layout_service import PageLayoutService
 from services.profile_picture_service import ProfilePictureService
 from services.public_preview_service import PublicPreviewService
 from services.public_stats_service import PublicStatsService
+from services.qr_logo_service import QrLogoService
 from services.report_intake_service import ReportIntakeService
 from services.safety.policy import UrlPolicyService
 from services.stats_service import StatsService
@@ -132,6 +133,10 @@ def get_profile_picture_service(request: Request) -> ProfilePictureService:
     return request.app.state.profile_picture_service
 
 
+def get_qr_logo_service(request: Request) -> QrLogoService:
+    return request.app.state.qr_logo_service
+
+
 def get_contact_service(request: Request) -> ContactService:
     return request.app.state.contact_service
 
@@ -208,6 +213,7 @@ AccountDeletionSvc = Annotated[
     AccountDeletionService, Depends(get_account_deletion_service)
 ]
 OAuthSvc = Annotated[OAuthService, Depends(get_oauth_service)]
+QrLogoSvc = Annotated[QrLogoService, Depends(get_qr_logo_service)]
 ProfilePictureSvc = Annotated[
     ProfilePictureService, Depends(get_profile_picture_service)
 ]
