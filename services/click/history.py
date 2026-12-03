@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import base64
 import binascii
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
 from bson import ObjectId
 
 from errors import ValidationError
 from repositories.click_repository import ClickRepository
+from schemas.dto.requests.clicks import ClickFilters
 from schemas.dto.responses.clicks import ClickHistoryResponse, ClickRow
 
 MAX_LIMIT = 100
+MAX_EXPORT_ROWS = 50_000
 
 
 def encode_cursor(clicked_at: datetime, doc_id: ObjectId) -> str:
@@ -34,8 +37,11 @@ def decode_cursor(cursor: str) -> tuple[datetime, ObjectId]:
 
 
 class ClickHistoryService:
-    def __init__(self, click_repo: ClickRepository) -> None:
+    def __init__(
+        self, click_repo: ClickRepository, *, export_cap: int = MAX_EXPORT_ROWS
+    ) -> None:
         self._click_repo = click_repo
+        self._export_cap = export_cap
 
     async def page(
         self,
@@ -43,12 +49,12 @@ class ClickHistoryService:
         *,
         limit: int,
         before: str | None = None,
-        url_id: ObjectId | None = None,
+        filters: ClickFilters | None = None,
     ) -> ClickHistoryResponse:
         cursor = decode_cursor(before) if before else None
         # One extra row tells us whether an older page exists.
         docs = await self._click_repo.find_page(
-            owner_id, limit=limit + 1, before=cursor, url_id=url_id
+            owner_id, limit=limit + 1, before=cursor, filters=filters
         )
         has_more = len(docs) > limit
         docs = docs[:limit]
@@ -58,3 +64,11 @@ class ClickHistoryService:
         return ClickHistoryResponse(
             clicks=[ClickRow.from_doc(d) for d in docs], next_cursor=next_cursor
         )
+
+    async def export(
+        self, owner_id: ObjectId, *, filters: ClickFilters | None = None
+    ) -> AsyncIterator[ClickRow]:
+        async for doc in self._click_repo.iter_export(
+            owner_id, filters=filters, limit=self._export_cap
+        ):
+            yield ClickRow.from_doc(doc)

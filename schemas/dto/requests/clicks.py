@@ -1,21 +1,139 @@
-"""Query DTOs for the click history endpoint."""
+"""Query DTOs for the click history, live stream and export endpoints."""
 
 from __future__ import annotations
 
-from pydantic import Field
+import json
+from typing import Any, Literal
+
+from bson import ObjectId
+from pydantic import Field, model_validator
 
 from schemas.dto.base import RequestBase
 
+FILTER_MAX_LENGTH = 256
 
-class ClickHistoryQuery(RequestBase):
+# filter name -> (mongo field, key in the live row JSON)
+_FIELDS: dict[str, tuple[str, str]] = {
+    "link": ("meta.url_id", "url_id"),
+    "domain": ("meta.domain", "domain"),
+    "short_code": ("meta.short_code", "short_code"),
+    "country": ("country", "country"),
+    "city": ("city", "city"),
+    "browser": ("browser", "browser"),
+    "os": ("os", "os"),
+    "device": ("device", "device"),
+    "referrer": ("referrer", "referrer"),
+    "bot": ("bot_name", "bot_name"),
+    "utm_source": ("utm_source", "utm_source"),
+    "utm_medium": ("utm_medium", "utm_medium"),
+    "utm_campaign": ("utm_campaign", "utm_campaign"),
+    "variant": ("variant_index", "variant_index"),
+}
+# An empty value on these means "is null" (direct traffic, default domain...).
+_NULLABLE = frozenset(
+    {
+        "domain",
+        "referrer",
+        "bot",
+        "device",
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "variant",
+    }
+)
+
+_NULLABLE_NOTE = " Empty matches clicks where it is null."
+
+
+def _f(description: str, *, nullable: bool = False, example: str | None = None):
+    return Field(
+        default=None,
+        max_length=FILTER_MAX_LENGTH,
+        description=description + (_NULLABLE_NOTE if nullable else ""),
+        examples=[example] if example else None,
+    )
+
+
+class ClickFilters(RequestBase):
+    """AND-combined exact-match filters shared by history, live and export."""
+
+    link: str | None = _f("Only clicks on this link (its `_id`).")
+    domain: str | None = _f("Custom domain.", nullable=True, example="go.example.com")
+    short_code: str | None = _f("Short code or alias.", example="launch")
+    country: str | None = _f("Country name.", example="Germany")
+    city: str | None = _f("City name.", example="Berlin")
+    browser: str | None = _f("Browser name.", example="Chrome")
+    os: str | None = _f("Operating system.", example="Windows")
+    device: str | None = _f(
+        "mobile, tablet, desktop or unknown.", nullable=True, example="mobile"
+    )
+    referrer: str | None = _f("Referrer domain.", nullable=True, example="t.co")
+    bot: str | None = _f("Bot name.", nullable=True, example="Googlebot")
+    utm_source: str | None = _f("`utm_source` on the short link.", nullable=True)
+    utm_medium: str | None = _f("`utm_medium` on the short link.", nullable=True)
+    utm_campaign: str | None = _f("`utm_campaign` on the short link.", nullable=True)
+    variant: str | None = _f("A/B variant index (integer).", nullable=True, example="0")
+
+    @model_validator(mode="after")
+    def _check_values(self) -> ClickFilters:
+        for name in _FIELDS:
+            value = getattr(self, name)
+            if value == "" and name not in _NULLABLE:
+                raise ValueError(f"{name} cannot be empty")
+        if self.variant and not (self.variant.isascii() and self.variant.isdigit()):
+            raise ValueError("variant must be a non-negative integer")
+        return self
+
+    def _criteria(self) -> dict[str, tuple[str, str, Any]]:
+        out: dict[str, tuple[str, str, Any]] = {}
+        for name, (mongo_field, row_key) in _FIELDS.items():
+            value: Any = getattr(self, name)
+            if value is None:
+                continue
+            if value == "":
+                value = None
+            elif name == "variant":
+                value = int(value)
+            elif name == "link":
+                value = ObjectId(value)
+            out[name] = (mongo_field, row_key, value)
+        return out
+
+    def mongo_match(self) -> dict[str, Any]:
+        """Mongo conditions. A null value also matches a missing field."""
+        return {field: value for field, _, value in self._criteria().values()}
+
+    def matches_row(self, row_json: str) -> bool:
+        """Whether a live row (JSON text) passes every filter."""
+        crit = self._criteria()
+        if not crit:
+            return True
+        try:
+            row = json.loads(row_json)
+        except ValueError:
+            return False
+        if not isinstance(row, dict):
+            return False
+        for name, (_, row_key, value) in crit.items():
+            actual = row.get(row_key)
+            if name == "link":
+                value = str(value)
+            if actual != value:
+                return False
+        return True
+
+
+class ClickHistoryQuery(ClickFilters):
     limit: int = Field(default=50, ge=1, le=100, description="Rows per page.")
     before: str | None = Field(
         default=None,
         max_length=128,
         description="`next_cursor` from the previous page.",
     )
-    link: str | None = Field(
-        default=None,
-        description="Only clicks on this link (its `_id`).",
-        examples=["665f0c2f9e7a4b1d2c3d4e5f"],
+
+
+class ClickExportQuery(ClickFilters):
+    format: Literal["csv", "json"] = Field(
+        default="csv", description="File format of the export."
     )

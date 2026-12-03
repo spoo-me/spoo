@@ -11,6 +11,7 @@ does not build pipelines itself.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 
@@ -19,6 +20,7 @@ from pymongo.errors import PyMongoError
 
 from infrastructure.logging import get_logger
 from repositories.base import BaseRepository
+from schemas.dto.requests.clicks import ClickFilters
 from schemas.models.base import ANONYMOUS_OWNER_ID
 from schemas.models.click import ClickDoc
 
@@ -80,22 +82,25 @@ class ClickRepository(BaseRepository[None]):
         """
         return await self._aggregate(pipeline)
 
+    @staticmethod
+    def _owner_query(
+        owner_id: ObjectId, filters: ClickFilters | None
+    ) -> dict[str, Any]:
+        """The owner is always in the query, whatever the filters say."""
+        query: dict[str, Any] = filters.mongo_match() if filters else {}
+        query["meta.owner_id"] = owner_id
+        return query
+
     async def find_page(
         self,
         owner_id: ObjectId,
         *,
         limit: int,
         before: tuple[datetime, ObjectId] | None = None,
-        url_id: ObjectId | None = None,
+        filters: ClickFilters | None = None,
     ) -> list[ClickDoc]:
-        """Newest first, strictly older than the ``(clicked_at, _id)`` cursor.
-
-        The owner is always in the filter, so ``url_id`` can never reach
-        another account's clicks.
-        """
-        query: dict[str, Any] = {"meta.owner_id": owner_id}
-        if url_id is not None:
-            query["meta.url_id"] = url_id
+        """Newest first, strictly older than the ``(clicked_at, _id)`` cursor."""
+        query = self._owner_query(owner_id, filters)
         if before is not None:
             at, oid = before
             query["$or"] = [
@@ -112,6 +117,35 @@ class ClickRepository(BaseRepository[None]):
         except PyMongoError as exc:
             log.error(
                 "repo_find_page_failed",
+                collection=self._collection_name,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise
+
+    async def iter_export(
+        self,
+        owner_id: ObjectId,
+        *,
+        filters: ClickFilters | None = None,
+        limit: int,
+        batch_size: int = 1000,
+        max_time_ms: int = 60_000,
+    ) -> AsyncIterator[ClickDoc]:
+        """Newest first, at most ``limit`` clicks, read in server-side batches."""
+        cursor = (
+            self._col.find(self._owner_query(owner_id, filters))
+            .sort([("clicked_at", -1), ("_id", -1)])
+            .limit(limit)
+            .batch_size(batch_size)
+            .max_time_ms(max_time_ms)
+        )
+        try:
+            async for raw in cursor:
+                yield ClickDoc.from_mongo(raw)
+        except PyMongoError as exc:
+            log.error(
+                "repo_iter_export_failed",
                 collection=self._collection_name,
                 error=str(exc),
                 error_type=type(exc).__name__,

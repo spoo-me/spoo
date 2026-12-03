@@ -96,6 +96,19 @@ class FakeCursor:
             self._docs = self._docs[:n]
         return self
 
+    def batch_size(self, n):
+        return self
+
+    def max_time_ms(self, n):
+        return self
+
+    def __aiter__(self):
+        return self._iter()
+
+    async def _iter(self):
+        for d in self._docs:
+            yield copy.deepcopy(d)
+
     async def to_list(self, length=None):
         return [copy.deepcopy(d) for d in self._docs]
 

@@ -13,6 +13,7 @@ import anyio
 
 from errors import RateLimitError
 from infrastructure.logging import get_logger
+from schemas.dto.requests.clicks import ClickFilters
 from services.click.live import (
     PRESENCE_REFRESH_SECONDS,
     PRESENCE_TTL_SECONDS,
@@ -113,7 +114,7 @@ class _Session:
 
     async def events(
         self,
-        link: str | None = None,
+        filters: ClickFilters | None = None,
         is_disconnected: Callable[[], Awaitable[bool]] | None = None,
         recheck: Callable[[], Awaitable[str | None]] | None = None,
     ) -> AsyncIterator[str]:
@@ -133,7 +134,9 @@ class _Session:
                     for entry_id, fields in entries:
                         self._last_id = entry_id
                         row_json = fields.get(ROW_FIELD)
-                        if row_json is None or not _matches(row_json, link):
+                        if row_json is None or (
+                            filters is not None and not filters.matches_row(row_json)
+                        ):
                             continue
                         sent = True
                         yield format_event(entry_id, row_json)
@@ -150,12 +153,3 @@ class _Session:
                     await self._stream._touch(self._owner_id, self._slot)
         finally:
             await self._stream._release_slot(self._owner_id, self._slot)
-
-
-def _matches(row_json: str, link: str | None) -> bool:
-    if link is None:
-        return True
-    try:
-        return json.loads(row_json).get("url_id") == link
-    except ValueError:
-        return False

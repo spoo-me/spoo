@@ -203,6 +203,7 @@ class TestParityWithTheStatsHandler:
             "utm_medium",
             "utm_campaign",
             "variant_index",
+            "redirect_ms",
         ):
             assert live[field] == stored[field], field
         assert datetime.fromisoformat(live["clicked_at"]) == stored["clicked_at"]

@@ -73,6 +73,8 @@ class Limits:
     DASHBOARD_SENSITIVE = "5 per minute"
     # Each connect opens a long-lived stream; tabs reconnect on their own.
     LIVE_STREAM = "20 per minute"
+    # Each export reads up to 50k rows.
+    EXPORT = "10 per minute"
 
     # API keys
     API_KEY_CREATE = "5 per hour"

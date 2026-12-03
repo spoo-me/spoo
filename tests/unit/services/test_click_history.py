@@ -9,6 +9,7 @@ from bson import ObjectId
 
 from errors import ValidationError
 from repositories.click_repository import ClickRepository
+from schemas.dto.requests.clicks import ClickFilters
 from services.click.history import ClickHistoryService, decode_cursor, encode_cursor
 from tests.fake_mongo import FakeCollection
 
@@ -120,7 +121,7 @@ async def test_link_filter_narrows_to_one_link():
         ]
     )
 
-    page = await svc.page(OWNER, limit=50, url_id=URL_B)
+    page = await svc.page(OWNER, limit=50, filters=ClickFilters(link=str(URL_B)))
 
     assert {c.url_id for c in page.clicks} == {str(URL_B)}
     assert len(page.clicks) == 2
@@ -132,7 +133,7 @@ async def test_another_accounts_clicks_never_appear_even_by_link_id():
     everything = await svc.page(OWNER, limit=50)
     by_foreign_link = await ClickHistoryService(
         ClickRepository(_col([_click(T0, owner=OTHER, url=URL_A)]))
-    ).page(OWNER, limit=50, url_id=URL_A)
+    ).page(OWNER, limit=50, filters=ClickFilters(link=str(URL_A)))
 
     assert len(everything.clicks) == 1
     assert by_foreign_link.clicks == []
@@ -190,3 +191,83 @@ def test_cursor_round_trips_and_is_opaque():
 def test_a_malformed_cursor_is_a_validation_error(cursor):
     with pytest.raises(ValidationError):
         decode_cursor(cursor)
+
+
+async def test_filters_are_and_combined_and_null_means_direct_traffic():
+    svc = _service(
+        [
+            _click(T0, browser="Chrome", referrer=None),
+            _click(T0 + timedelta(seconds=1), browser="Chrome", referrer="t.co"),
+            _click(T0 + timedelta(seconds=2), browser="Firefox", referrer=None),
+        ]
+    )
+
+    page = await svc.page(
+        OWNER, limit=50, filters=ClickFilters(browser="Chrome", referrer="")
+    )
+
+    assert [c.referrer for c in page.clicks] == [None]
+    assert [c.browser for c in page.clicks] == ["Chrome"]
+
+
+async def test_null_filter_also_matches_a_field_missing_from_old_clicks():
+    doc = _click(T0)
+    del doc["device"]
+    del doc["referrer"]
+
+    page = await _service([doc]).page(
+        OWNER, limit=50, filters=ClickFilters(device="", referrer="")
+    )
+
+    assert len(page.clicks) == 1
+
+
+async def test_filters_cannot_override_the_owner():
+    svc = _service([_click(T0, owner=OTHER)])
+
+    page = await svc.page(OWNER, limit=50, filters=ClickFilters(browser="Chrome"))
+
+    assert page.clicks == []
+
+
+async def test_variant_and_meta_field_filters():
+    svc = _service(
+        [
+            _click(T0, variant_index=1),
+            _click(T0 + timedelta(seconds=1), variant_index=2),
+            _click(T0 + timedelta(seconds=2)),
+        ]
+    )
+
+    one = await svc.page(OWNER, limit=50, filters=ClickFilters(variant="1"))
+    none = await svc.page(OWNER, limit=50, filters=ClickFilters(variant=""))
+    code = await svc.page(OWNER, limit=50, filters=ClickFilters(short_code="abc"))
+
+    assert [c.variant_index for c in one.clicks] == [1]
+    assert [c.variant_index for c in none.clicks] == [None]
+    assert len(code.clicks) == 3
+
+
+async def test_export_is_newest_first_and_capped():
+    svc = ClickHistoryService(
+        ClickRepository(_col(_click(T0 + timedelta(seconds=i)) for i in range(5))),
+        export_cap=2,
+    )
+
+    rows = [r async for r in svc.export(OWNER)]
+
+    assert [r.clicked_at for r in rows] == [
+        T0 + timedelta(seconds=4),
+        T0 + timedelta(seconds=3),
+    ]
+    assert "ip_address" not in rows[0].model_dump()
+
+
+def test_repository_query_always_carries_the_owner():
+    query = ClickRepository._owner_query(OWNER, ClickFilters(link=str(URL_A), bot=""))
+
+    assert query == {
+        "meta.url_id": URL_A,
+        "bot_name": None,
+        "meta.owner_id": OWNER,
+    }

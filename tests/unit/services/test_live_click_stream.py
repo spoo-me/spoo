@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from errors import RateLimitError
+from schemas.dto.requests.clicks import ClickFilters
 from services.click import live_stream
 from services.click.live import presence_key, stream_key
 from services.click.live_stream import (
@@ -152,7 +153,7 @@ class TestEvents:
         wanted = _push(redis, "c2", LINK_B)
         session = await LiveClickStream(redis).open(OWNER, "0-0")
 
-        frames = await _frames(session, 2, link=LINK_B)
+        frames = await _frames(session, 2, filters=ClickFilters(link=LINK_B))
 
         assert frames[1].startswith(f"id: {wanted}\n")
         assert "c1" not in "".join(frames)
@@ -245,3 +246,70 @@ class TestRecheck:
         await _frames(session, 3, recheck=recheck)
 
         assert calls == []
+
+
+ROW = json.dumps(
+    {
+        "click_id": "c1",
+        "url_id": LINK_A,
+        "short_code": "abc",
+        "domain": None,
+        "country": "Germany",
+        "city": "Berlin",
+        "browser": "Chrome",
+        "os": "Windows",
+        "device": "desktop",
+        "referrer": None,
+        "bot_name": None,
+        "utm_source": "news",
+        "utm_medium": None,
+        "utm_campaign": None,
+        "variant_index": 1,
+        "redirect_ms": 5,
+    }
+)
+
+
+class TestRowMatcher:
+    def test_no_filters_match_everything(self):
+        assert ClickFilters().matches_row(ROW)
+
+    @pytest.mark.parametrize(
+        "kw",
+        [
+            {"link": LINK_A},
+            {"short_code": "abc"},
+            {"country": "Germany", "city": "Berlin"},
+            {"browser": "Chrome", "os": "Windows", "device": "desktop"},
+            {"utm_source": "news"},
+            {"variant": "1"},
+            {"domain": "", "referrer": "", "bot": ""},
+            {"utm_medium": "", "utm_campaign": ""},
+        ],
+    )
+    def test_matching_filters_pass(self, kw):
+        assert ClickFilters(**kw).matches_row(ROW)
+
+    @pytest.mark.parametrize(
+        "kw",
+        [
+            {"link": LINK_B},
+            {"short_code": "xyz"},
+            {"browser": "Chrome", "os": "Linux"},
+            {"utm_source": ""},
+            {"device": ""},
+            {"variant": "2"},
+            {"variant": ""},
+            {"domain": "go.example.com"},
+            {"referrer": "t.co"},
+        ],
+    )
+    def test_any_failing_filter_rejects(self, kw):
+        assert not ClickFilters(**kw).matches_row(ROW)
+
+    def test_a_key_missing_from_the_row_counts_as_null(self):
+        assert ClickFilters(referrer="").matches_row('{"url_id": "x"}')
+
+    def test_garbage_rows_never_match_a_filter(self):
+        assert not ClickFilters(browser="Chrome").matches_row("not json")
+        assert not ClickFilters(browser="Chrome").matches_row("[1]")

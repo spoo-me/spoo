@@ -1,6 +1,7 @@
 """
 GET /api/v1/clicks/live — Server-Sent Events: your clicks as they happen
 GET /api/v1/clicks      — your clicks, newest first, cursor-paginated
+GET /api/v1/clicks/export — your clicks as a CSV or JSON download
 
 Pro feature (`live_click_stream`), signed-in dashboard session only: the
 browser's EventSource cannot send an Authorization header, so the stream
@@ -9,6 +10,7 @@ authenticates by cookie like the rest of the dashboard.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
@@ -26,9 +28,14 @@ from dependencies.services import LiveClickStreamSvc
 from middleware.openapi import ERROR_RESPONSES
 from middleware.rate_limiter import Limits, limiter
 from routes.api_v1._helpers import parse_object_id
-from schemas.dto.requests.clicks import ClickHistoryQuery
+from schemas.dto.requests.clicks import (
+    ClickExportQuery,
+    ClickFilters,
+    ClickHistoryQuery,
+)
 from schemas.dto.responses.clicks import ClickHistoryResponse
 from schemas.models.user import UserStatus
+from services.click.export import csv_stream, json_stream
 from services.feature_flag_service import LIVE_CLICK_STREAM_FLAG
 
 router = APIRouter(tags=["Clicks"])
@@ -57,10 +64,7 @@ async def stream_clicks_v1(
     live: LiveClickStreamSvc,
     entitlement_svc: EntitlementSvc,
     user_repo: UserRepo,
-    link: Annotated[
-        str | None,
-        Query(description="Only clicks on this link (its `_id`)."),
-    ] = None,
+    filters: Annotated[ClickFilters, Query()],
 ) -> StreamingResponse:
     """Server-Sent Events. Each click on any of your links arrives as
 
@@ -69,6 +73,13 @@ async def stream_clicks_v1(
     event: click
     data: <click row JSON>
     ```
+
+    Narrow the stream with `link`, `domain`, `short_code`, `country`, `city`,
+    `browser`, `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,
+    `utm_campaign` and `variant`. Filters combine with AND. For `domain`,
+    `device`, `referrer`, `bot`, `utm_*` and `variant` an empty value matches
+    clicks where that field is null (direct traffic, default domain, not a
+    bot); an empty value on any other filter is `422`.
 
     A `: ping` comment follows every 15 seconds of quiet. Reconnect with the
     `Last-Event-ID` header to resume (the browser does this itself); the
@@ -80,8 +91,7 @@ async def stream_clicks_v1(
     **Authentication**: Dashboard session cookie. **Plan**: Pro.
     """
     await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
-    if link is not None:
-        parse_object_id(link, message=_BAD_LINK)
+    _check_link(filters)
     session = await live.open(str(user.user_id), request.headers.get("last-event-id"))
 
     async def recheck() -> str | None:
@@ -97,7 +107,7 @@ async def stream_clicks_v1(
 
     return StreamingResponse(
         session.events(
-            link=link, is_disconnected=request.is_disconnected, recheck=recheck
+            filters=filters, is_disconnected=request.is_disconnected, recheck=recheck
         ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
@@ -123,13 +133,82 @@ async def list_clicks_v1(
     as `before` for the next older page; it is `null` on the last page.
 
     Rows carry the same fields as the live stream and never the visitor's IP.
+    Filter with `link`, `domain`, `short_code`, `country`, `city`, `browser`,
+    `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,
+    `utm_campaign` and `variant` (AND-combined, exact match, 256 characters
+    at most). For `domain`, `device`, `referrer`, `bot`, `utm_*` and `variant`
+    an empty value matches clicks where that field is null; an empty value
+    on any other filter is `422`.
 
     **Authentication**: Dashboard session cookie. **Plan**: Pro.
 
     **Rate Limits**: 60/min
     """
     await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
-    url_id = parse_object_id(query.link, message=_BAD_LINK) if query.link else None
+    _check_link(query)
     return await history.page(
-        user.user_id, limit=query.limit, before=query.before, url_id=url_id
+        user.user_id, limit=query.limit, before=query.before, filters=query
     )
+
+
+@router.get(
+    "/clicks/export",
+    responses={
+        **ERROR_RESPONSES,
+        200: {
+            "description": "A `text/csv` or `application/json` attachment.",
+            "content": {
+                "text/csv": {"schema": {"type": "string"}},
+                "application/json": {"schema": {"type": "array", "items": {}}},
+            },
+        },
+    },
+    operation_id="exportClicks",
+    summary="Export Your Clicks",
+)
+@limiter.limit(Limits.EXPORT)
+async def export_clicks_v1(
+    request: Request,
+    query: Annotated[ClickExportQuery, Query()],
+    user: JwtUser,
+    entitlements: Entitled,
+    flag_svc: FeatureFlagSvc,
+    history: ClickHistorySvc,
+) -> StreamingResponse:
+    """Download your clicks, newest first, as `format=csv` (default) or
+    `format=json`. At most 50,000 rows; narrow the range with the same filters
+    as `GET /clicks`.
+
+    Columns: `clicked_at`, `click_id`, `domain`, `short_code`, `url_id`,
+    `country`, `city`, `browser`, `os`, `device`, `referrer`, `bot_name`,
+    `utm_source`, `utm_medium`, `utm_campaign`, `variant_index`,
+    `redirect_ms`. CSV leaves null cells empty and prefixes cells that start
+    with `=`, `+`, `-`, `@`, tab or carriage return with an apostrophe so
+    spreadsheets do not run them as formulas. The visitor's IP is never
+    included.
+
+    **Authentication**: Dashboard session cookie. **Plan**: Pro.
+
+    **Rate Limits**: 10/min
+    """
+    await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
+    _check_link(query)
+    rows = history.export(user.user_id, filters=query)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    if query.format == "json":
+        body, media_type = json_stream(rows), "application/json"
+    else:
+        body, media_type = csv_stream(rows), "text/csv; charset=utf-8"
+    return StreamingResponse(
+        body,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="spoo-clicks-{stamp}.{query.format}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def _check_link(filters: ClickFilters) -> None:
+    if filters.link is not None:
+        parse_object_id(filters.link, message=_BAD_LINK)
