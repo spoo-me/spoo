@@ -5,7 +5,7 @@ The visitor's IP is deliberately not a field here.
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from schemas.dto.base import ResponseBase, UtcDatetime
 from schemas.models.click import ClickDoc
@@ -69,4 +69,21 @@ class ClickHistoryResponse(ResponseBase):
     next_cursor: str | None = Field(
         default=None,
         description="Pass as `before` to get the next older page. Null on the last page.",
+    )
+
+
+class HistogramBucket(ResponseBase):
+    t: UtcDatetime = Field(description="Bucket start, aligned to the interval in UTC.")
+    total: int = Field(description="Clicks in the bucket.")
+    bots: int = Field(description="Of those, clicks from bots.")
+
+
+class ClickHistogramResponse(ResponseBase):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    interval_seconds: int = Field(description="Bucket width in seconds.")
+    from_: UtcDatetime = Field(alias="from")
+    to: UtcDatetime
+    buckets: list[HistogramBucket] = Field(
+        description="Every bucket in the range, zeros included, oldest first."
     )

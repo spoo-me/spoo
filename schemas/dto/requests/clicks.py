@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from bson import ObjectId
@@ -124,7 +125,34 @@ class ClickFilters(RequestBase):
         return True
 
 
-class ClickHistoryQuery(ClickFilters):
+def _utc(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+class ClickRange(ClickFilters):
+    """Filters plus an optional `from` (inclusive) and `to` (exclusive) window."""
+
+    from_: datetime | None = Field(
+        default=None,
+        alias="from",
+        description="Only clicks at or after this time. ISO 8601, naive means UTC.",
+    )
+    to: datetime | None = Field(
+        default=None,
+        description="Only clicks before this time. ISO 8601, naive means UTC.",
+    )
+
+    @model_validator(mode="after")
+    def _check_range(self) -> ClickRange:
+        self.from_, self.to = _utc(self.from_), _utc(self.to)
+        if self.from_ and self.to and self.from_ >= self.to:
+            raise ValueError("from must be before to")
+        return self
+
+
+class ClickHistoryQuery(ClickRange):
     limit: int = Field(default=50, ge=1, le=100, description="Rows per page.")
     before: str | None = Field(
         default=None,
@@ -133,7 +161,37 @@ class ClickHistoryQuery(ClickFilters):
     )
 
 
-class ClickExportQuery(ClickFilters):
+class ClickExportQuery(ClickRange):
     format: Literal["csv", "json"] = Field(
         default="csv", description="File format of the export."
     )
+
+
+HISTOGRAM_MAX_RANGE = timedelta(days=31)
+
+
+class ClickHistogramQuery(ClickFilters):
+    from_: datetime = Field(
+        alias="from",
+        description="Start of the window, inclusive. ISO 8601, naive means UTC.",
+    )
+    to: datetime | None = Field(
+        default=None,
+        description="End of the window, exclusive. Defaults to now.",
+    )
+    buckets: int = Field(
+        default=60,
+        ge=10,
+        le=240,
+        description="Target bucket count. The width is the smallest step that fits.",
+    )
+
+    @model_validator(mode="after")
+    def _check_range(self) -> ClickHistogramQuery:
+        self.from_ = _utc(self.from_)  # type: ignore[assignment]
+        self.to = _utc(self.to) or datetime.now(timezone.utc)
+        if self.from_ >= self.to:
+            raise ValueError("from must be before to")
+        if self.to - self.from_ > HISTOGRAM_MAX_RANGE:
+            raise ValueError("range cannot exceed 31 days")
+        return self

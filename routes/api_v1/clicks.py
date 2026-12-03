@@ -2,6 +2,7 @@
 GET /api/v1/clicks/live — Server-Sent Events: your clicks as they happen
 GET /api/v1/clicks      — your clicks, newest first, cursor-paginated
 GET /api/v1/clicks/export — your clicks as a CSV or JSON download
+GET /api/v1/clicks/histogram — click counts per time bucket for the timeline
 
 Pro feature (`live_click_stream`), signed-in dashboard session only: the
 browser's EventSource cannot send an Authorization header, so the stream
@@ -31,9 +32,10 @@ from routes.api_v1._helpers import parse_object_id
 from schemas.dto.requests.clicks import (
     ClickExportQuery,
     ClickFilters,
+    ClickHistogramQuery,
     ClickHistoryQuery,
 )
-from schemas.dto.responses.clicks import ClickHistoryResponse
+from schemas.dto.responses.clicks import ClickHistogramResponse, ClickHistoryResponse
 from schemas.models.user import UserStatus
 from services.click.export import csv_stream, json_stream
 from services.feature_flag_service import LIVE_CLICK_STREAM_FLAG
@@ -140,6 +142,9 @@ async def list_clicks_v1(
     an empty value matches clicks where that field is null; an empty value
     on any other filter is `422`.
 
+    `from` (inclusive) and `to` (exclusive) are ISO 8601 times, naive means
+    UTC, and `from` must be before `to`. They combine with `before`.
+
     **Authentication**: Dashboard session cookie. **Plan**: Pro.
 
     **Rate Limits**: 60/min
@@ -147,7 +152,53 @@ async def list_clicks_v1(
     await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
     _check_link(query)
     return await history.page(
-        user.user_id, limit=query.limit, before=query.before, filters=query
+        user.user_id,
+        limit=query.limit,
+        before=query.before,
+        filters=query,
+        since=query.from_,
+        until=query.to,
+    )
+
+
+@router.get(
+    "/clicks/histogram",
+    responses=ERROR_RESPONSES,
+    operation_id="clickHistogram",
+    summary="Click Counts Over Time",
+)
+@limiter.limit(Limits.DASHBOARD_READ)
+async def click_histogram_v1(
+    request: Request,
+    query: Annotated[ClickHistogramQuery, Query()],
+    user: JwtUser,
+    entitlements: Entitled,
+    flag_svc: FeatureFlagSvc,
+    history: ClickHistorySvc,
+) -> ClickHistogramResponse:
+    """Click counts per time bucket across your links, for the timeline above
+    the click table. Takes the same filters as `GET /clicks`.
+
+    `from` is required, `to` defaults to now, and the range is at most 31
+    days. `buckets` (10 to 240, default 60) is a target: the server uses the
+    smallest of 1s, 5s, 10s, 15s, 30s, 1m, 5m, 10m, 15m, 30m, 1h, 3h, 6h, 12h
+    or 1d that gives at most that many buckets, aligned to UTC multiples of
+    the step. Every bucket in range is returned, empty ones as zeros. `bots`
+    counts the clicks that carry a bot name.
+
+    **Authentication**: Dashboard session cookie. **Plan**: Pro.
+
+    **Rate Limits**: 60/min
+    """
+    await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
+    _check_link(query)
+    assert query.to is not None
+    return await history.histogram(
+        user.user_id,
+        since=query.from_,
+        until=query.to,
+        buckets=query.buckets,
+        filters=query,
     )
 
 
@@ -177,7 +228,7 @@ async def export_clicks_v1(
 ) -> StreamingResponse:
     """Download your clicks, newest first, as `format=csv` (default) or
     `format=json`. At most 50,000 rows; narrow the range with the same filters
-    as `GET /clicks`.
+    as `GET /clicks`, including `from` and `to`.
 
     Columns: `clicked_at`, `click_id`, `domain`, `short_code`, `url_id`,
     `country`, `city`, `browser`, `os`, `device`, `referrer`, `bot_name`,
@@ -193,7 +244,9 @@ async def export_clicks_v1(
     """
     await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
     _check_link(query)
-    rows = history.export(user.user_id, filters=query)
+    rows = history.export(
+        user.user_id, filters=query, since=query.from_, until=query.to
+    )
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     if query.format == "json":
         body, media_type = json_stream(rows), "application/json"

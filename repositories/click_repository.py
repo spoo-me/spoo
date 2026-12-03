@@ -84,12 +84,53 @@ class ClickRepository(BaseRepository[None]):
 
     @staticmethod
     def _owner_query(
-        owner_id: ObjectId, filters: ClickFilters | None
+        owner_id: ObjectId,
+        filters: ClickFilters | None,
+        since: datetime | None = None,
+        until: datetime | None = None,
     ) -> dict[str, Any]:
         """The owner is always in the query, whatever the filters say."""
         query: dict[str, Any] = filters.mongo_match() if filters else {}
         query["meta.owner_id"] = owner_id
+        if since or until:
+            window: dict[str, datetime] = {}
+            if since:
+                window["$gte"] = since
+            if until:
+                window["$lt"] = until
+            query["clicked_at"] = window
         return query
+
+    async def histogram(
+        self,
+        owner_id: ObjectId,
+        *,
+        filters: ClickFilters | None,
+        since: datetime,
+        until: datetime,
+        unit: str,
+        bin_size: int,
+    ) -> list[dict[str, Any]]:
+        """Click and bot counts per `$dateTrunc` bucket, grouped in Mongo."""
+        bot = {"$ne": [{"$ifNull": ["$bot_name", None]}, None]}
+        return await self._aggregate(
+            [
+                {"$match": self._owner_query(owner_id, filters, since, until)},
+                {
+                    "$group": {
+                        "_id": {
+                            "$dateTrunc": {
+                                "date": "$clicked_at",
+                                "unit": unit,
+                                "binSize": bin_size,
+                            }
+                        },
+                        "total": {"$sum": 1},
+                        "bots": {"$sum": {"$cond": [bot, 1, 0]}},
+                    }
+                },
+            ]
+        )
 
     async def find_page(
         self,
@@ -98,9 +139,11 @@ class ClickRepository(BaseRepository[None]):
         limit: int,
         before: tuple[datetime, ObjectId] | None = None,
         filters: ClickFilters | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
     ) -> list[ClickDoc]:
         """Newest first, strictly older than the ``(clicked_at, _id)`` cursor."""
-        query = self._owner_query(owner_id, filters)
+        query = self._owner_query(owner_id, filters, since, until)
         if before is not None:
             at, oid = before
             query["$or"] = [
@@ -128,13 +171,15 @@ class ClickRepository(BaseRepository[None]):
         owner_id: ObjectId,
         *,
         filters: ClickFilters | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
         limit: int,
         batch_size: int = 1000,
         max_time_ms: int = 60_000,
     ) -> AsyncIterator[ClickDoc]:
         """Newest first, at most ``limit`` clicks, read in server-side batches."""
         cursor = (
-            self._col.find(self._owner_query(owner_id, filters))
+            self._col.find(self._owner_query(owner_id, filters, since, until))
             .sort([("clicked_at", -1), ("_id", -1)])
             .limit(limit)
             .batch_size(batch_size)
