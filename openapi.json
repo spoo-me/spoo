@@ -3775,7 +3775,7 @@
           "Clicks"
         ],
         "summary": "Stream Your Clicks Live",
-        "description": "Server-Sent Events. Each click on any of your links arrives as\n\n```\nid: <stream id>\nevent: click\ndata: <click row JSON>\n```\n\nNarrow the stream with `link`, `domain`, `short_code`, `country`, `city`,\n`browser`, `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign` and `variant`. Filters combine with AND. For `domain`,\n`device`, `referrer`, `bot`, `utm_*` and `variant` an empty value matches\nclicks where that field is null (direct traffic, default domain, not a\nbot); an empty value on any other filter is `422`.\n\nA `: ping` comment follows every 15 seconds of quiet. Reconnect with the\n`Last-Event-ID` header to resume (the browser does this itself); the\nserver keeps about the last 500 clicks for a few minutes. Clicks made\nwhile no stream was open are not replayed, use `GET /clicks` for those.\n\nAt most 5 streams can be open per account, more answer `429`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.",
+        "description": "Server-Sent Events. Each click on any of your links arrives as\n\n```\nid: <stream id>\nevent: click\ndata: <click row JSON>\n```\n\nNarrow the stream with `link`, `domain`, `short_code`, `country`, `city`,\n`browser`, `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign`, `variant` and `trigger` (`link` or `qr`). Filters combine with AND. For `domain`,\n`device`, `referrer`, `bot`, `utm_*` and `variant` an empty value matches\nclicks where that field is null (direct traffic, default domain, not a\nbot); an empty value on any other filter is `422`.\n\nA `: ping` comment follows every 15 seconds of quiet. Reconnect with the\n`Last-Event-ID` header to resume (the browser does this itself); the\nserver keeps about the last 500 clicks for a few minutes. Clicks made\nwhile no stream was open are not replayed, use `GET /clicks` for those.\n\nAt most 5 streams can be open per account, more answer `429`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.",
         "operationId": "streamClicks",
         "parameters": [
           {
@@ -4073,6 +4073,28 @@
               "title": "Variant"
             },
             "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
           }
         ],
         "responses": {
@@ -4158,7 +4180,7 @@
           "Clicks"
         ],
         "summary": "List Your Recent Clicks",
-        "description": "Your clicks across every link, newest first. Pass `next_cursor` back\nas `before` for the next older page; it is `null` on the last page.\n\nRows carry the same fields as the live stream and never the visitor's IP.\nFilter with `link`, `domain`, `short_code`, `country`, `city`, `browser`,\n`os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign` and `variant` (AND-combined, exact match, 256 characters\nat most). For `domain`, `device`, `referrer`, `bot`, `utm_*` and `variant`\nan empty value matches clicks where that field is null; an empty value\non any other filter is `422`.\n\n`from` (inclusive) and `to` (exclusive) are ISO 8601 times, naive means\nUTC, and `from` must be before `to`. They combine with `before`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 60/min",
+        "description": "Your clicks across every link, newest first. Pass `next_cursor` back\nas `before` for the next older page; it is `null` on the last page.\n\nRows carry the same fields as the live stream and never the visitor's IP.\nFilter with `link`, `domain`, `short_code`, `country`, `city`, `browser`,\n`os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign`, `variant` and `trigger` (`link` or `qr`; AND-combined,\nexact match, 256 characters at most). For `domain`, `device`, `referrer`, `bot`, `utm_*` and `variant`\nan empty value matches clicks where that field is null; an empty value\non any other filter is `422`.\n\n`from` (inclusive) and `to` (exclusive) are ISO 8601 times, naive means\nUTC, and `from` must be before `to`. They combine with `before`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 60/min",
         "operationId": "listClicks",
         "parameters": [
           {
@@ -4456,6 +4478,28 @@
               "title": "Variant"
             },
             "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
           },
           {
             "name": "from",
@@ -4909,6 +4953,28 @@
             "description": "A/B variant index (integer). Empty matches clicks where it is null."
           },
           {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
+          },
+          {
             "name": "from",
             "in": "query",
             "required": true,
@@ -5034,7 +5100,7 @@
           "Clicks"
         ],
         "summary": "Export Your Clicks",
-        "description": "Download your clicks, newest first, as `format=csv` (default) or\n`format=json`. At most 50,000 rows; narrow the range with the same filters\nas `GET /clicks`, including `from` and `to`.\n\nColumns: `clicked_at`, `click_id`, `domain`, `short_code`, `url_id`,\n`country`, `city`, `browser`, `os`, `device`, `referrer`, `bot_name`,\n`utm_source`, `utm_medium`, `utm_campaign`, `variant_index`,\n`redirect_ms`. CSV leaves null cells empty and prefixes cells that start\nwith `=`, `+`, `-`, `@`, tab or carriage return with an apostrophe so\nspreadsheets do not run them as formulas. The visitor's IP is never\nincluded.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 10/min",
+        "description": "Download your clicks, newest first, as `format=csv` (default) or\n`format=json`. At most 50,000 rows; narrow the range with the same filters\nas `GET /clicks`, including `from` and `to`.\n\nColumns: `clicked_at`, `click_id`, `domain`, `short_code`, `url_id`,\n`country`, `city`, `browser`, `os`, `device`, `referrer`, `bot_name`,\n`utm_source`, `utm_medium`, `utm_campaign`, `variant_index`, `trigger`,\n`redirect_ms`. CSV leaves null cells empty and prefixes cells that start\nwith `=`, `+`, `-`, `@`, tab or carriage return with an apostrophe so\nspreadsheets do not run them as formulas. The visitor's IP is never\nincluded.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 10/min",
         "operationId": "exportClicks",
         "parameters": [
           {
@@ -5332,6 +5398,28 @@
               "title": "Variant"
             },
             "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
           },
           {
             "name": "from",
@@ -5684,7 +5772,7 @@
           "Statistics"
         ],
         "summary": "URL Statistics",
-        "description": "Get aggregated click statistics across all URLs you own.\n\nRetrieve click analytics with flexible grouping, filtering, and\ntime-range options.\n\n**Authentication**: Required.\n\n**API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n**Rate Limits**: 60/min, 5,000/day\n\n**Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `short_code`, `utm_source`, `utm_medium`,\n`utm_campaign`, `variant`\n\n**Metrics**: `clicks`, `unique_clicks`\n\n**Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `short_code`, `url_id`, `variant`, or the `utm_*` tags using\nquery params or a JSON `filters` object. Filters slice your own aggregate \u2014\n`url_id` values you do not own simply match nothing. For statistics on\na single link, prefer `GET /stats/links/{url_id}`.",
+        "description": "Get aggregated click statistics across all URLs you own.\n\n    Retrieve click analytics with flexible grouping, filtering, and\n    time-range options.\n\n    **Authentication**: Required.\n\n    **API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n    **Rate Limits**: 60/min, 5,000/day\n\n    **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `short_code`, `trigger`, `utm_source`,\n    `utm_medium`, `utm_campaign`, `variant`\n\n    **Metrics**: `clicks`, `unique_clicks`\n\n    **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `short_code`, `trigger`, `url_id`, `variant`, or the `utm_*`\n    tags using query params or a JSON `filters` object. Filters slice your own aggregate \u2014\n    `url_id` values you do not own simply match nothing. For statistics on\n    a single link, prefer `GET /stats/links/{url_id}`.",
         "operationId": "getStats",
         "parameters": [
           {
@@ -6208,7 +6296,7 @@
           "Statistics"
         ],
         "summary": "Link Statistics",
-        "description": "Get click statistics for a single URL you own.\n\nThe same aggregated analytics as `GET /stats`, pre-scoped to one link \u2014\nthe response additionally echoes the link's `url_id` and `alias`.\nCustom-domain links are safe here: clicks are matched by URL id, so a\nsame-alias link on another domain can never bleed in.\n\n**Authentication**: Required \u2014 you must own the URL.\n\n**API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n**Rate Limits**: 60/min, 5,000/day\n\n**Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `variant`\n\n**Metrics**: `clicks`, `unique_clicks`\n\n**Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `variant`, or the `utm_*` tags using query params or a JSON\n`filters` object. Link-identity filters (`short_code`, `url_id`) do not exist\nhere \u2014 the path already selects the link.\n\n**Errors**:\n\n- `400` \u2014 malformed id (not a valid ObjectId)\n- `404` \u2014 no URL with that id in your account. A URL owned by someone\n  else answers identically; this endpoint never confirms foreign ids.",
+        "description": "Get click statistics for a single URL you own.\n\n    The same aggregated analytics as `GET /stats`, pre-scoped to one link \u2014\n    the response additionally echoes the link's `url_id` and `alias`.\n    Custom-domain links are safe here: clicks are matched by URL id, so a\n    same-alias link on another domain can never bleed in.\n\n    **Authentication**: Required \u2014 you must own the URL.\n\n    **API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n    **Rate Limits**: 60/min, 5,000/day\n\n    **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `trigger`, `utm_source`, `utm_medium`,\n    `utm_campaign`, `variant`\n\n    **Metrics**: `clicks`, `unique_clicks`\n\n    **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `trigger`, `variant`, or the `utm_*` tags using query params or a\n    JSON `filters` object. Link-identity filters (`short_code`, `url_id`) do not exist\n    here \u2014 the path already selects the link.\n\n    **Errors**:\n\n    - `400` \u2014 malformed id (not a valid ObjectId)\n    - `404` \u2014 no URL with that id in your account. A URL owned by someone\n      else answers identically; this endpoint never confirms foreign ids.",
         "operationId": "getLinkStats",
         "parameters": [
           {
@@ -11339,6 +11427,112 @@
         "security": []
       }
     },
+    "/api/v1/qr/{alias}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "QR Code Image",
+        "description": "The branded QR code for a short link, as a PNG.\n\nThe code encodes the short URL with the scan-tracking parameter, so\nscans show up in the link's analytics as trigger=qr clicks. A friendly\nalias of this image also lives at `/{alias}.qr` on the main domain.\n\n**Authentication**: None. Only resolvable aliases answer; unknown\naliases 404.\n\n**Rate Limits**: 30/min, 2,000/day.",
+        "operationId": "getQrCode",
+        "parameters": [
+          {
+            "name": "alias",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Alias"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 64,
+              "description": "Image size in pixels.",
+              "default": 512,
+              "title": "Size"
+            },
+            "description": "Image size in pixels."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/api/v1/reports": {
       "post": {
         "tags": [
@@ -14009,6 +14203,12 @@
               }
             ],
             "title": "Variant Index"
+          },
+          "trigger": {
+            "type": "string",
+            "title": "Trigger",
+            "description": "How the click arrived: link or qr.",
+            "default": "link"
           },
           "redirect_ms": {
             "anyOf": [
@@ -17240,7 +17440,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Stats",
-            "description": "The modern stats wire shape (same as GET /api/v1/stats): summary, metrics keyed '{metric}_by_{dimension}', time_range, time_bucket_info, computed_metrics. v1 links carry a 'clicks_by_bots' dimension and no 'city'/'device'; v2 the reverse."
+            "description": "The modern stats wire shape (same as GET /api/v1/stats): summary, metrics keyed '{metric}_by_{dimension}', time_range, time_bucket_info, computed_metrics. v1 links carry a 'clicks_by_bots' dimension and no 'city'/'device'/'trigger'; v2 the reverse."
           }
         },
         "type": "object",

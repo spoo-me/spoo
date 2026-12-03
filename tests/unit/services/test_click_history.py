@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from bson import ObjectId
+from pydantic import ValidationError as PydanticValidationError
 
 from errors import ValidationError
 from repositories.click_repository import ClickRepository
@@ -284,3 +285,12 @@ def test_repository_query_always_carries_the_owner():
         "bot_name": None,
         "meta.owner_id": OWNER,
     }
+
+
+def test_trigger_filter_treats_old_clicks_as_links():
+    assert ClickFilters(trigger="qr").mongo_match() == {"trigger": "qr"}
+    assert ClickFilters(trigger="link").mongo_match() == {"trigger": {"$ne": "qr"}}
+    assert ClickFilters(trigger="qr").matches_row('{"trigger": "qr"}')
+    assert not ClickFilters(trigger="qr").matches_row('{"trigger": "link"}')
+    with pytest.raises(PydanticValidationError):
+        ClickFilters(trigger="email")

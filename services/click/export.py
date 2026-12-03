@@ -28,6 +28,7 @@ COLUMNS = (
     "utm_medium",
     "utm_campaign",
     "variant_index",
+    "trigger",
     "redirect_ms",
 )
 

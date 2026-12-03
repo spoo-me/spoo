@@ -80,7 +80,7 @@ async def stream_clicks_v1(
 
     Narrow the stream with `link`, `domain`, `short_code`, `country`, `city`,
     `browser`, `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,
-    `utm_campaign` and `variant`. Filters combine with AND. For `domain`,
+    `utm_campaign`, `variant` and `trigger` (`link` or `qr`). Filters combine with AND. For `domain`,
     `device`, `referrer`, `bot`, `utm_*` and `variant` an empty value matches
     clicks where that field is null (direct traffic, default domain, not a
     bot); an empty value on any other filter is `422`.
@@ -141,8 +141,8 @@ async def list_clicks_v1(
     Rows carry the same fields as the live stream and never the visitor's IP.
     Filter with `link`, `domain`, `short_code`, `country`, `city`, `browser`,
     `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,
-    `utm_campaign` and `variant` (AND-combined, exact match, 256 characters
-    at most). For `domain`, `device`, `referrer`, `bot`, `utm_*` and `variant`
+    `utm_campaign`, `variant` and `trigger` (`link` or `qr`; AND-combined,
+    exact match, 256 characters at most). For `domain`, `device`, `referrer`, `bot`, `utm_*` and `variant`
     an empty value matches clicks where that field is null; an empty value
     on any other filter is `422`.
 
@@ -237,7 +237,7 @@ async def export_clicks_v1(
 
     Columns: `clicked_at`, `click_id`, `domain`, `short_code`, `url_id`,
     `country`, `city`, `browser`, `os`, `device`, `referrer`, `bot_name`,
-    `utm_source`, `utm_medium`, `utm_campaign`, `variant_index`,
+    `utm_source`, `utm_medium`, `utm_campaign`, `variant_index`, `trigger`,
     `redirect_ms`. CSV leaves null cells empty and prefixes cells that start
     with `=`, `+`, `-`, `@`, tab or carriage return with an apostrophe so
     spreadsheets do not run them as formulas. The visitor's IP is never

@@ -29,6 +29,7 @@ _FIELDS: dict[str, tuple[str, str]] = {
     "utm_medium": ("utm_medium", "utm_medium"),
     "utm_campaign": ("utm_campaign", "utm_campaign"),
     "variant": ("variant_index", "variant_index"),
+    "trigger": ("trigger", "trigger"),
 }
 # An empty value on these means "is null" (direct traffic, default domain...).
 _NULLABLE = frozenset(
@@ -75,6 +76,7 @@ class ClickFilters(RequestBase):
     utm_medium: str | None = _f("`utm_medium` on the short link.", nullable=True)
     utm_campaign: str | None = _f("`utm_campaign` on the short link.", nullable=True)
     variant: str | None = _f("A/B variant index (integer).", nullable=True, example="0")
+    trigger: str | None = _f("How the click arrived: `link` or `qr`.", example="qr")
 
     @model_validator(mode="after")
     def _check_values(self) -> ClickFilters:
@@ -87,6 +89,8 @@ class ClickFilters(RequestBase):
                 raise ValueError("variant must be a non-negative integer")
             if int(self.variant) > 2_147_483_647:
                 raise ValueError("variant is out of range")
+        if self.trigger is not None and self.trigger not in ("link", "qr"):
+            raise ValueError("trigger must be link or qr")
         return self
 
     def _criteria(self) -> dict[str, tuple[str, str, Any]]:
@@ -106,7 +110,11 @@ class ClickFilters(RequestBase):
 
     def mongo_match(self) -> dict[str, Any]:
         """Mongo conditions. A null value also matches a missing field."""
-        return {field: value for field, _, value in self._criteria().values()}
+        # Clicks stored before trigger existed have no field, and were links.
+        return {
+            field: {"$ne": "qr"} if name == "trigger" and value == "link" else value
+            for name, (field, _, value) in self._criteria().items()
+        }
 
     def matches_row(self, row_json: str) -> bool:
         """Whether a live row (JSON text) passes every filter."""

@@ -60,6 +60,7 @@ def build_live_row(event: ClickEvent, facts: ClickFacts) -> ClickRow:
         utm_medium=event.utm_medium,
         utm_campaign=event.utm_campaign,
         variant_index=event.variant_index,
+        trigger=event.trigger,
         redirect_ms=event.redirect_ms,
         destination=event.destination,
     )

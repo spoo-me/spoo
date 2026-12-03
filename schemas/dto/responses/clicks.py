@@ -32,6 +32,9 @@ class ClickRow(ResponseBase):
     utm_medium: str | None = None
     utm_campaign: str | None = None
     variant_index: int | None = None
+    trigger: str = Field(
+        default="link", description="How the click arrived: link or qr."
+    )
     redirect_ms: int | None = Field(
         default=None, description="Milliseconds the redirect took to answer."
     )
@@ -59,6 +62,7 @@ class ClickRow(ResponseBase):
             utm_medium=doc.utm_medium,
             utm_campaign=doc.utm_campaign,
             variant_index=doc.variant_index,
+            trigger=doc.trigger,
             redirect_ms=doc.redirect_ms,
             destination=doc.destination,
         )

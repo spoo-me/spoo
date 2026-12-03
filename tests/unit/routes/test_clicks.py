@@ -321,7 +321,7 @@ class TestExportRoute:
         assert header == ",".join(COLUMNS)
         assert line == (
             "2026-01-02T12:00:00+00:00,cid-0,,abc,"
-            f"{LINK},,Germany,Berlin,Chrome,Windows,,,,,,,,5"
+            f"{LINK},,Germany,Berlin,Chrome,Windows,,,,,,,,link,5"
         )
         assert "9.8.7.6" not in resp.text and "ip_address" not in resp.text
 
