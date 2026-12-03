@@ -153,6 +153,30 @@ class TestVariantIndexField:
         assert from_stream_fields(fields).variant_index is None
 
 
+class TestDestinationField:
+    def test_defaults_to_none(self):
+        assert make_event().destination is None
+
+    def test_round_trips_through_stream(self):
+        restored = from_stream_fields(
+            to_stream_fields(make_event(destination="https://example.com/x"))
+        )
+        assert restored.destination == "https://example.com/x"
+
+    def test_pre_destination_stream_payload_still_parses(self):
+        import json as _json
+
+        fields = to_stream_fields(make_event())
+        data = _json.loads(fields[STREAM_FIELD_DATA])
+        data.pop("destination", None)
+        fields[STREAM_FIELD_DATA] = _json.dumps(data)
+        assert from_stream_fields(fields).destination is None
+
+    def test_capped_at_2048_characters(self):
+        long = "https://example.com/" + "a" * 5000
+        assert make_event(destination=long).destination == long[:2048]
+
+
 class TestUtmSanitization:
     """UTM values are visitor-controlled input — the bound is structural,
     enforced at event construction like the password-hash strip."""

@@ -163,6 +163,19 @@ async def test_rows_never_carry_the_ip():
     assert "ip_address" not in page.model_dump_json()
 
 
+async def test_row_carries_destination_and_old_clicks_have_none():
+    new, old = (
+        await _service(
+            [
+                _click(T0, destination="https://example.com/b"),
+                _click(T0 - T0.resolution),
+            ]
+        ).page(OWNER, limit=2)
+    ).clicks
+    assert new.destination == "https://example.com/b"
+    assert old.destination is None
+
+
 async def test_row_shape_matches_the_live_row_fields():
     from services.click.derivation import ClickFacts
     from services.click.live import build_live_row

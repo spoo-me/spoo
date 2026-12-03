@@ -43,6 +43,7 @@ _WIRE_VERSION = "1"
 # a crafted link can't bloat stream payloads, and strip control characters
 # before they reach Mongo/logs.
 _UTM_MAX_LEN = 100
+_DESTINATION_MAX_LEN = 2048
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 
@@ -74,6 +75,9 @@ class ClickEvent(BaseModel):
     utm_source: str | None = None
     utm_medium: str | None = None
     utm_campaign: str | None = None
+    # The exact URL in the Location header the visitor got, after geo and
+    # A/B selection. None when no redirect was served or it is unknown.
+    destination: str | None = None
     redirect_ms: int
     # Same id on the live stream row and the stored click, so the live
     # page can merge the two. Edge clicks use the cf-ray.
@@ -89,6 +93,11 @@ class ClickEvent(BaseModel):
             return None
         value = _CONTROL_CHARS_RE.sub("", value).strip()[:_UTM_MAX_LEN]
         return value or None
+
+    @field_validator("destination")
+    @classmethod
+    def _cap_destination(cls, value: str | None) -> str | None:
+        return value[:_DESTINATION_MAX_LEN] if value else None
 
     @field_validator("url")
     @classmethod

@@ -443,6 +443,7 @@ class TestAbVariantRedirect:
         assert resp.headers["cache-control"] == "no-store"
         event = sink.emit.await_args.args[0]
         assert event.variant_index == index
+        assert event.destination == location
 
     def test_split_over_many_requests_is_roughly_the_weights(self):
         url_data = _make_url_cache(
@@ -503,7 +504,9 @@ class TestAbVariantRedirect:
             resp = self._get(client)
         assert resp.headers["location"] == "https://example.com/target"
         assert "cache-control" not in resp.headers
-        assert sink.emit.await_args.args[0].variant_index is None
+        event = sink.emit.await_args.args[0]
+        assert event.variant_index is None
+        assert event.destination == "https://example.com/target"
 
 
 # ── Geo-targeting tests ───────────────────────────────────────────────────────
@@ -548,6 +551,7 @@ class TestGeoTargetedRedirect:
         event = sink.emit.await_args.args[0]
         assert event.resolved_country == "IN"
         assert event.geo_matched is True
+        assert event.destination == "https://example.in/"
 
     def test_unmatched_country_falls_back_to_default(self):
         url_data = _make_url_cache(

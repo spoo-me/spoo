@@ -35,6 +35,10 @@ class ClickRow(ResponseBase):
     redirect_ms: int | None = Field(
         default=None, description="Milliseconds the redirect took to answer."
     )
+    destination: str | None = Field(
+        default=None,
+        description="Final URL the visitor was redirected to. Null for older clicks.",
+    )
 
     @classmethod
     def from_doc(cls, doc: ClickDoc) -> ClickRow:
@@ -56,6 +60,7 @@ class ClickRow(ResponseBase):
             utm_campaign=doc.utm_campaign,
             variant_index=doc.variant_index,
             redirect_ms=doc.redirect_ms,
+            destination=doc.destination,
         )
 
 

@@ -308,6 +308,7 @@ async def redirect_url(
             resolved_country=resolved_country,
             geo_matched=geo_matched,
             variant_index=variant_index,
+            destination=destination,
             # Raw capture only — ClickEvent sanitises and bounds these
             # structurally, same as the password-hash strip.
             utm_source=request.query_params.get("utm_source"),

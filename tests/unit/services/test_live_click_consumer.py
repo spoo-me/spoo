@@ -157,7 +157,11 @@ class TestParityWithTheStatsHandler:
         """The two code paths read one derivation, so they cannot drift."""
         geoip = _geoip()
         event = _event(
-            utm_source="news", utm_medium="email", utm_campaign="q4", variant_index=1
+            utm_source="news",
+            utm_medium="email",
+            utm_campaign="q4",
+            variant_index=1,
+            destination="https://example.com/b",
         )
 
         click_repo = AsyncMock()
@@ -178,6 +182,7 @@ class TestParityWithTheStatsHandler:
                 variant_index=event.variant_index,
                 clicked_at=event.enqueued_at,
                 click_id=event.click_id,
+                destination=event.destination,
             )
         )
         stored = click_repo.insert.await_args.args[0]
@@ -204,6 +209,7 @@ class TestParityWithTheStatsHandler:
             "utm_campaign",
             "variant_index",
             "redirect_ms",
+            "destination",
         ):
             assert live[field] == stored[field], field
         assert datetime.fromisoformat(live["clicked_at"]) == stored["clicked_at"]

@@ -31,6 +31,7 @@ class ClickContext:
     utm_campaign: str | None = None
     variant_index: int | None = None
     click_id: str | None = None
+    destination: str | None = None
 
 
 class ClickHandler(Protocol):

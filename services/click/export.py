@@ -16,6 +16,7 @@ COLUMNS = (
     "domain",
     "short_code",
     "url_id",
+    "destination",
     "country",
     "city",
     "browser",

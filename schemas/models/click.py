@@ -64,6 +64,9 @@ class ClickDoc(MongoBaseModel):
     # (and every click recorded before the field existed).
     variant_index: int | None = None
     click_id: str | None = None
+    # Final URL the visitor was redirected to; None for clicks recorded
+    # before the field existed.
+    destination: str | None = None
 
     @property
     def public_click_id(self) -> str:

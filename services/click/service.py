@@ -46,6 +46,7 @@ class ClickService:
         utm_campaign: str | None = None,
         variant_index: int | None = None,
         click_id: str | None = None,
+        destination: str | None = None,
     ) -> None:
         """
         Dispatch click tracking to the appropriate handler.
@@ -73,5 +74,6 @@ class ClickService:
             utm_campaign=utm_campaign,
             variant_index=variant_index,
             click_id=click_id,
+            destination=destination,
         )
         await handler.handle(context)
