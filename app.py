@@ -55,6 +55,7 @@ from routes.api_v1 import router as api_v1_router
 from routes.auth import router as auth_router
 from routes.dashboard_routes import router as dashboard_router
 from routes.health_routes import router as health_router
+from routes.internal_routes import router as internal_router
 from routes.legacy.stats import router as legacy_stats_router
 from routes.legacy.url_shortener import router as legacy_url_router
 from routes.oauth_routes import router as oauth_router
@@ -345,6 +346,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     # ── Routers ──────────────────────────────────────────────────────────
     app.include_router(health_router)
+    app.include_router(internal_router)
     app.include_router(auth_router)
     app.include_router(oauth_router)
     app.include_router(api_v1_router)

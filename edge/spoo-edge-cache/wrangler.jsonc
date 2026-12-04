@@ -19,13 +19,33 @@
 			"id": "edge-cache-local"
 		}
 	],
+	// Click tracking for Pro links: the fetch handler produces one message per
+	// edge-served redirect, the queue handler (same Worker) POSTs batches to
+	// origin. Queues are non-inheritable like KV: each env restates its own.
+	"queues": {
+		"producers": [{ "binding": "CLICKS", "queue": "edge-clicks-local" }],
+		"consumers": [
+			{
+				"queue": "edge-clicks-local",
+				"max_batch_size": 100,
+				"max_batch_timeout": 5,
+				"max_retries": 5,
+				"retry_delay": 30,
+				"dead_letter_queue": "edge-clicks-local-dlq"
+			}
+		]
+	},
+	// Set per env with `wrangler secret put EDGE_CLICKS_SECRET`.
+	"secrets": { "required": ["EDGE_CLICKS_SECRET"] },
 	// Local-dev only: `npm run dev` passes --var ORIGIN_OVERRIDE:... so
 	// passthroughs hit a local compose app. Do NOT use .dev.vars for this —
 	// its presence changes `wrangler types` output and breaks the CI types
 	// check. Deployed envs don't restate vars (non-inheritable) →
 	// undefined → normal fetch().
 	"vars": {
-		"ORIGIN_OVERRIDE": ""
+		"ORIGIN_OVERRIDE": "",
+		"ORIGIN": "http://localhost:8000",
+		"EDGE_CLICKS_KEY_ID": "k1"
 	},
 	// Bindings are non-inheritable: each env restates its own binding.
 	// KV `id` deliberately omitted on first deploy — wrangler
@@ -54,6 +74,24 @@
 					"id": "0cbb363671fc49afb8c87d5f2efb43f6"
 				}
 			],
+			"vars": {
+				"ORIGIN": "https://spoo.me",
+				"EDGE_CLICKS_KEY_ID": "k1"
+			},
+			"secrets": { "required": ["EDGE_CLICKS_SECRET"] },
+			"queues": {
+				"producers": [{ "binding": "CLICKS", "queue": "spoo-edge-clicks" }],
+				"consumers": [
+					{
+						"queue": "spoo-edge-clicks",
+						"max_batch_size": 100,
+						"max_batch_timeout": 5,
+						"max_retries": 5,
+						"retry_delay": 30,
+						"dead_letter_queue": "spoo-edge-clicks-dlq"
+					}
+				]
+			},
 			// ~0.5-1M redirects/day through the route — sample edge logs.
 			"observability": {
 				"enabled": true,
@@ -77,6 +115,24 @@
 					"id": "36f668b11c5247eca28d181f25080bb1"
 				}
 			],
+			"vars": {
+				"ORIGIN": "https://beta.spoo.me",
+				"EDGE_CLICKS_KEY_ID": "k1"
+			},
+			"secrets": { "required": ["EDGE_CLICKS_SECRET"] },
+			"queues": {
+				"producers": [{ "binding": "CLICKS", "queue": "spoo-edge-clicks-beta" }],
+				"consumers": [
+					{
+						"queue": "spoo-edge-clicks-beta",
+						"max_batch_size": 100,
+						"max_batch_timeout": 5,
+						"max_retries": 5,
+						"retry_delay": 30,
+						"dead_letter_queue": "spoo-edge-clicks-beta-dlq"
+					}
+				]
+			},
 			"observability": {
 				"enabled": true,
 				"head_sampling_rate": 1

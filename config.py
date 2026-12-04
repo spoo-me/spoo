@@ -346,6 +346,13 @@ class EdgeCacheSettings(BaseSettings):
     # block can't keep serving a stale card forever.
     og_ttl_seconds: int = Field(default=86_400, ge=60)
 
+    # Key id -> HMAC secret (JSON in env); several ids allow rotation. Empty disables ingest.
+    clicks_secrets: dict[str, str] = Field(default_factory=dict)
+
+    @property
+    def clicks_enabled(self) -> bool:
+        return bool(self.clicks_secrets)
+
     @property
     def enabled(self) -> bool:
         return bool(

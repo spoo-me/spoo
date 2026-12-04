@@ -17,9 +17,12 @@ from services.edge_cache import (
     cache_key,
     promotion_skip_reason,
 )
+from services.entitlements.resolver import for_plan
+from services.features.catalog import Plan
 from tests.factories import make_url_cache
 
 SYSTEM = "spoo.me"
+OWNER = "507f1f77bcf86cd799439022"
 
 
 def _hot(**overrides) -> HotUrl:
@@ -166,6 +169,51 @@ class TestPromoteAction:
         assert entry["type"] == "redirect"
         assert entry["url"] == "https://example.com/dest"
         assert 'content="Hot Card"' in entry["og_html"]
+
+    @pytest.mark.parametrize(
+        ("plan", "owner", "degraded", "tracked"),
+        [
+            (Plan.PRO, OWNER, False, True),
+            (Plan.FREE, OWNER, False, False),
+            (Plan.PRO, None, False, False),
+            (Plan.PRO, OWNER, True, False),
+        ],
+    )
+    async def test_entry_carries_track_only_for_pro_owners(
+        self, plan, owner, degraded, tracked
+    ):
+        url_cache = MagicMock()
+        url_cache.get = AsyncMock(return_value=make_url_cache(owner_id=owner))
+        kv = MagicMock()
+        kv.put = AsyncMock(return_value=True)
+        ents = MagicMock()
+        ents.resolve_for = AsyncMock(
+            return_value=for_plan(plan).model_copy(update={"degraded": degraded})
+        )
+
+        await _action(url_cache, kv, entitlements=ents).promote(_hot())
+
+        entry = json.loads(kv.put.await_args.args[1])
+        assert entry.get("track") is (True if tracked else None)
+        assert "track" not in entry or entry["track"] is True
+
+    async def test_geo_entry_carries_track_for_pro_owner(self):
+        url_cache = MagicMock()
+        url_cache.get = AsyncMock(
+            return_value=make_url_cache(
+                owner_id=OWNER, geo_rules={"IN": "https://example.in/"}
+            )
+        )
+        kv = MagicMock()
+        kv.put = AsyncMock(return_value=True)
+        ents = MagicMock()
+        ents.resolve_for = AsyncMock(return_value=for_plan(Plan.PRO))
+
+        await _action(url_cache, kv, entitlements=ents).promote(_hot())
+
+        entry = json.loads(kv.put.await_args.args[1])
+        assert entry["type"] == "geo_redirect"
+        assert entry["track"] is True
 
     async def test_cache_miss_skips_without_kv_write(self):
         url_cache = MagicMock()
