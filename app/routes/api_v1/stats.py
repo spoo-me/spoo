@@ -21,12 +21,13 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from app.dependencies import (
     STATS_SCOPES,
     CurrentUser,
+    Entitled,
     StatsSvc,
     UrlSvc,
     require_scopes,
 )
 from app.middleware.openapi import ERROR_RESPONSES
-from app.middleware.rate_limiter import Limits, limiter
+from app.middleware.rate_limiter import Limits, limiter, plan_scaled
 from app.routes.api_v1._helpers import parse_url_id
 from app.schemas.dto.requests.stats import LinkStatsQuery, StatsQuery
 from app.schemas.dto.responses.stats import LinkStatsResponse, StatsResponse
@@ -40,9 +41,10 @@ router = APIRouter(tags=["Statistics"])
     operation_id="getStats",
     summary="URL Statistics",
 )
-@limiter.limit(Limits.API_AUTHED)
+@limiter.limit(plan_scaled(Limits.API_AUTHED))
 async def stats_v1(
     request: Request,
+    entitlements: Entitled,
     query: Annotated[StatsQuery, Query()],
     stats_service: StatsSvc,
     user: CurrentUser = Depends(require_scopes(STATS_SCOPES)),  # noqa: B008
@@ -59,18 +61,23 @@ async def stats_v1(
     **Rate Limits**: 60/min, 5,000/day
 
     **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,
-    `city`, `referrer`, `short_code`, `utm_source`, `utm_medium`,
-    `utm_campaign`, `variant`
+    `city`, `referrer`, `short_code`, `trigger`, `utm_source`,
+    `utm_medium`, `utm_campaign`, `variant`. Note: `trigger` (`qr` vs `link`)
+    is derived from the `?qr=1` query parameter and is self-reported.
 
     **Metrics**: `clicks`, `unique_clicks`
 
     **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,
-    `referrer`, `short_code`, `url_id`, `variant`, or the `utm_*` tags using
-    query params or a JSON `filters` object. Filters slice your own aggregate —
+    `referrer`, `short_code`, `trigger`, `url_id`, `variant`, or the `utm_*`
+    tags using query params or a JSON `filters` object. Filters slice your own aggregate —
     `url_id` values you do not own simply match nothing. For statistics on
     a single link, prefer `GET /stats/links/{url_id}`.
     """
-    result = await stats_service.query(query, str(user.user_id))
+    result = await stats_service.query(
+        query,
+        str(user.user_id),
+        window_days=entitlements.limit("analytics_window_days"),
+    )
     return StatsResponse.model_validate(result)
 
 
@@ -80,9 +87,10 @@ async def stats_v1(
     operation_id="getLinkStats",
     summary="Link Statistics",
 )
-@limiter.limit(Limits.API_AUTHED)
+@limiter.limit(plan_scaled(Limits.API_AUTHED))
 async def link_stats_v1(
     request: Request,
+    entitlements: Entitled,
     url_id: Annotated[
         str,
         Path(description="Unique identifier of the URL (MongoDB ObjectId)."),
@@ -106,13 +114,15 @@ async def link_stats_v1(
     **Rate Limits**: 60/min, 5,000/day
 
     **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,
-    `city`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `variant`
+    `city`, `referrer`, `trigger`, `utm_source`, `utm_medium`,
+    `utm_campaign`, `variant`. Note: `trigger` (`qr` vs `link`) is derived
+    from the `?qr=1` query parameter and is self-reported.
 
     **Metrics**: `clicks`, `unique_clicks`
 
     **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,
-    `referrer`, `variant`, or the `utm_*` tags using query params or a JSON
-    `filters` object. Link-identity filters (`short_code`, `url_id`) do not exist
+    `referrer`, `trigger`, `variant`, or the `utm_*` tags using query params or a
+    JSON `filters` object. Link-identity filters (`short_code`, `url_id`) do not exist
     here — the path already selects the link.
 
     **Errors**:
@@ -123,5 +133,7 @@ async def link_stats_v1(
     """
     oid = parse_url_id(url_id)
     url = await url_service.get_owned(oid, user.user_id)
-    result = await stats_service.query_link(query, url)
+    result = await stats_service.query_link(
+        query, url, window_days=entitlements.limit("analytics_window_days")
+    )
     return LinkStatsResponse.model_validate(result)

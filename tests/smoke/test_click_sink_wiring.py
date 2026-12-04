@@ -24,6 +24,7 @@ _COLLECTIONS = (
     "api-keys",
     "page-layouts",
     "blocked-urls",
+    "blocked_image_hashes",
     "app-grants",
     "feature_flags",
     "custom_domains",
@@ -37,10 +38,14 @@ _COLLECTIONS = (
     "safety_verdicts",
     "safety_feed_domains",
     "scheduled_tasks",
+    "subscriptions",
+    "entitlement_overrides",
+    "entitlement_events",
+    "billing_events",
 )
 
 
-def _wire(click_events: ClickEventsSettings, queue_redis):
+def _wire(click_events: ClickEventsSettings, queue_redis, *, redis_client=None):
     settings = AppSettings()
     settings.click_events = click_events
     app = MagicMock()
@@ -49,7 +54,7 @@ def _wire(click_events: ClickEventsSettings, queue_redis):
     app.state.geoip = MagicMock()
     app.state.email_provider = MagicMock()
     app.state.queue_redis = queue_redis
-    wire_services(app, settings, redis_client=None)
+    wire_services(app, settings, redis_client=redis_client)
     return app
 
 
@@ -86,3 +91,21 @@ class TestClickSinkWiring:
         sink = app.state.click_sink
         assert isinstance(sink._fallback, InlineSink)
         assert sink._fallback._click_service is app.state.click_service
+
+    def test_inline_mode_with_live_redis_wraps_live_fanout_sink(self):
+        from app.services.click.live import LiveFanoutClickSink
+
+        app = _wire(
+            ClickEventsSettings(sink="inline"),
+            queue_redis=None,
+            redis_client=AsyncMock(),
+        )
+        assert isinstance(app.state.click_sink, LiveFanoutClickSink)
+
+    def test_stream_mode_with_live_redis_keeps_stream_sink(self):
+        app = _wire(
+            ClickEventsSettings(sink="stream", queue_redis_uri="redis://q:6379/0"),
+            queue_redis=AsyncMock(),
+            redis_client=AsyncMock(),
+        )
+        assert isinstance(app.state.click_sink, RedisStreamSink)

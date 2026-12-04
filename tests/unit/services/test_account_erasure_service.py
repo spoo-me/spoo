@@ -102,6 +102,15 @@ class Stubs:
 
         self.feature_flag_repo = MagicMock()
         self.feature_flag_repo.pull_allowlisted = self._tracked("feature_flags_pull", 1)
+        self.subscription_repo = MagicMock()
+        self.subscription_repo.find_by_user = AsyncMock(return_value=None)
+        self.subscription_repo.delete_by_user = self._tracked("subscriptions", 1)
+        self.override_repo = MagicMock()
+        self.override_repo.delete_by_user = self._tracked("entitlement_overrides", 2)
+        self.entitlement_event_repo = MagicMock()
+        self.entitlement_event_repo.delete_by_user = self._tracked(
+            "entitlement_events", 3
+        )
 
         prefix = owner_key_prefix(UID, SECRET)
         self.r2_storage = MagicMock()
@@ -140,6 +149,7 @@ class Stubs:
 def _service(
     stubs: Stubs,
     *,
+    billing_provider=None,
     r2=...,
     posthog=...,
     mailer=...,
@@ -163,6 +173,10 @@ def _service(
         report_repo=stubs.report_repo,
         report_submission_repo=stubs.report_submission_repo,
         feature_flag_repo=stubs.feature_flag_repo,
+        subscription_repo=stubs.subscription_repo,
+        override_repo=stubs.override_repo,
+        entitlement_event_repo=stubs.entitlement_event_repo,
+        billing_provider=billing_provider,
         r2_storage=stubs.r2_storage if r2 is ... else r2,
         posthog=stubs.posthog if posthog is ... else posthog,
         mailer=stubs.mailer if mailer is ... else mailer,
@@ -190,6 +204,9 @@ EXPECTED_COUNTS = {
     "report_submissions": 1,
     "reports_pulled": 2,
     "feature_flags_pulled": 1,
+    "subscriptions": 1,
+    "entitlement_overrides": 2,
+    "entitlement_events": 3,
     "r2_objects": 2,
 }
 
@@ -234,6 +251,9 @@ async def test_erase_follows_cascade_order_user_doc_last():
         "report_submissions",
         "reports_pull",
         "feature_flags_pull",
+        "subscriptions",
+        "entitlement_overrides",
+        "entitlement_events",
         "posthog",
         "users.delete_hard",
         "mailer",
@@ -560,3 +580,70 @@ class TestErasureSweepTask:
         registered = registry.get(ERASURE_SWEEP_TASK)
         assert registered is task
         assert registered.schedule == "*/10 * * * *"
+
+
+@pytest.mark.asyncio
+async def test_erase_cancels_live_paddle_subscription_before_deleting():
+    from app.schemas.models.subscription import (
+        SubscriptionDoc,
+        SubscriptionKind,
+        SubscriptionProvider,
+        SubscriptionStatus,
+    )
+    from app.services.billing.port import ProviderSubscription
+
+    stubs = Stubs()
+    stubs.subscription_repo.find_by_user = AsyncMock(
+        return_value=SubscriptionDoc(
+            user_id=UID,
+            provider=SubscriptionProvider.PADDLE,
+            provider_ids={"subscription_id": "sub_live"},
+            kind=SubscriptionKind.RECURRING,
+            status=SubscriptionStatus.ACTIVE,
+        )
+    )
+    provider = MagicMock()
+    provider.fetch_subscription = AsyncMock(
+        return_value=ProviderSubscription(
+            id="sub_live",
+            status="active",
+            customer_id="ctm_1",
+            price_id="pri_1",
+        )
+    )
+    provider.cancel_immediately = AsyncMock()
+
+    await _service(stubs, billing_provider=provider).erase(UID)
+
+    provider.fetch_subscription.assert_awaited_once_with("sub_live")
+    provider.cancel_immediately.assert_awaited_once_with("sub_live")
+    stubs.user_repo.delete_hard.assert_awaited_once_with(UID)
+
+
+@pytest.mark.asyncio
+async def test_erase_aborts_if_paddle_cancel_fails():
+    from app.errors import BillingProviderError
+    from app.schemas.models.subscription import (
+        SubscriptionDoc,
+        SubscriptionKind,
+        SubscriptionProvider,
+        SubscriptionStatus,
+    )
+
+    stubs = Stubs()
+    stubs.subscription_repo.find_by_user = AsyncMock(
+        return_value=SubscriptionDoc(
+            user_id=UID,
+            provider=SubscriptionProvider.PADDLE,
+            provider_ids={"subscription_id": "sub_live"},
+            kind=SubscriptionKind.RECURRING,
+            status=SubscriptionStatus.ACTIVE,
+        )
+    )
+    provider = MagicMock()
+    provider.fetch_subscription = AsyncMock(side_effect=BillingProviderError("500"))
+
+    with pytest.raises(BillingProviderError):
+        await _service(stubs, billing_provider=provider).erase(UID)
+
+    stubs.user_repo.delete_hard.assert_not_awaited()

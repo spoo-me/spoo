@@ -11,6 +11,8 @@ does not build pipelines itself.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
@@ -18,7 +20,9 @@ from pymongo.errors import PyMongoError
 
 from app.infrastructure.logging import get_logger
 from app.repositories.base import BaseRepository
+from app.schemas.dto.requests.clicks import ClickFilters
 from app.schemas.models.base import ANONYMOUS_OWNER_ID
+from app.schemas.models.click import ClickDoc
 
 log = get_logger(__name__)
 
@@ -77,3 +81,122 @@ class ClickRepository(BaseRepository[None]):
         multiple simultaneous aggregations). Returns the full result list.
         """
         return await self._aggregate(pipeline)
+
+    @staticmethod
+    def _owner_query(
+        owner_id: ObjectId,
+        filters: ClickFilters | None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> dict[str, Any]:
+        """The owner is always in the query, whatever the filters say."""
+        query: dict[str, Any] = filters.mongo_match() if filters else {}
+        query["meta.owner_id"] = owner_id
+        if since or until:
+            window: dict[str, datetime] = {}
+            if since:
+                window["$gte"] = since
+            if until:
+                window["$lt"] = until
+            query["clicked_at"] = window
+        return query
+
+    async def histogram(
+        self,
+        owner_id: ObjectId,
+        *,
+        filters: ClickFilters | None,
+        since: datetime,
+        until: datetime,
+        unit: str,
+        bin_size: int,
+        max_time_ms: int = 10_000,
+    ) -> list[dict[str, Any]]:
+        """Click and bot counts per `$dateTrunc` bucket, grouped in Mongo."""
+        bot = {"$ne": [{"$ifNull": ["$bot_name", None]}, None]}
+        return await self._aggregate(
+            [
+                {"$match": self._owner_query(owner_id, filters, since, until)},
+                {
+                    "$group": {
+                        "_id": {
+                            "$dateTrunc": {
+                                "date": "$clicked_at",
+                                "unit": unit,
+                                "binSize": bin_size,
+                            }
+                        },
+                        "total": {"$sum": 1},
+                        "bots": {"$sum": {"$cond": [bot, 1, 0]}},
+                    }
+                },
+            ],
+            max_time_ms=max_time_ms,
+        )
+
+    async def find_page(
+        self,
+        owner_id: ObjectId,
+        *,
+        limit: int,
+        before: tuple[datetime, ObjectId] | None = None,
+        filters: ClickFilters | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        max_time_ms: int = 10_000,
+    ) -> list[ClickDoc]:
+        """Newest first, strictly older than the ``(clicked_at, _id)`` cursor."""
+        query = self._owner_query(owner_id, filters, since, until)
+        if before is not None:
+            at, oid = before
+            query["$or"] = [
+                {"clicked_at": {"$lt": at}},
+                {"clicked_at": at, "_id": {"$lt": oid}},
+            ]
+        try:
+            cursor = (
+                self._col.find(query)
+                .sort([("clicked_at", -1), ("_id", -1)])
+                .limit(limit)
+                .max_time_ms(max_time_ms)
+            )
+            return [ClickDoc.from_mongo(d) for d in await cursor.to_list(length=limit)]
+        except PyMongoError as exc:
+            log.error(
+                "repo_find_page_failed",
+                collection=self._collection_name,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise
+
+    async def iter_export(
+        self,
+        owner_id: ObjectId,
+        *,
+        filters: ClickFilters | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        limit: int,
+        batch_size: int = 1000,
+        max_time_ms: int = 60_000,
+    ) -> AsyncIterator[ClickDoc]:
+        """Newest first, at most ``limit`` clicks, read in server-side batches."""
+        cursor = (
+            self._col.find(self._owner_query(owner_id, filters, since, until))
+            .sort([("clicked_at", -1), ("_id", -1)])
+            .limit(limit)
+            .batch_size(batch_size)
+            .max_time_ms(max_time_ms)
+        )
+        try:
+            async for raw in cursor:
+                yield ClickDoc.from_mongo(raw)
+        except PyMongoError as exc:
+            log.error(
+                "repo_iter_export_failed",
+                collection=self._collection_name,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise

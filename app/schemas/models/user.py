@@ -16,9 +16,10 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.models.base import MongoBaseModel
+from app.schemas.models.qr_style import QrLogoDoc
 
 
 class UserStatus(str, Enum):
@@ -37,12 +38,6 @@ class OAuthAction(str, Enum):
 
     LOGIN = "login"
     LINK = "link"
-
-
-class UserPlan(str, Enum):
-    """User subscription plans."""
-
-    FREE = "free"
 
 
 class OAuthProvider(str, Enum):
@@ -104,7 +99,6 @@ class UserDoc(MongoBaseModel):
     Document model for the `users` collection.
 
     status: UserStatus enum (ACTIVE, INACTIVE, PENDING_DELETION)
-    plan: UserPlan enum (FREE)
     """
 
     email: str
@@ -114,7 +108,6 @@ class UserDoc(MongoBaseModel):
     user_name: str | None = None
     pfp: ProfilePicture | None = None
     auth_providers: list[AuthProviderEntry] = []  # noqa: RUF012
-    plan: UserPlan = UserPlan.FREE
     signup_ip: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -125,6 +118,8 @@ class UserDoc(MongoBaseModel):
     onboarded_at: datetime | None = None
     # HDYHAU attribution, captured once at onboarding completion.
     heard_from: str | None = None
+    # First Pro tour completion; null = not yet.
+    pro_onboarded_at: datetime | None = None
     status: UserStatus = UserStatus.ACTIVE
     # Account deletion (GDPR erasure): both set on PENDING_DELETION, both
     # cleared on restore. Null on every account that never requested deletion.
@@ -136,3 +131,4 @@ class UserDoc(MongoBaseModel):
     # R2 owner-key prefix, pinned on first upload so SECRET_KEY rotations
     # can't hide the objects from erasure sweeps. Null until first upload.
     storage_prefix: str | None = None
+    qr_logos: list[QrLogoDoc] = Field(default_factory=list)

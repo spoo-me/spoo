@@ -2,7 +2,7 @@
 
 Run with (compose does this):
 
-    uv run uvicorn --factory app.workers.click_worker:create_app \
+    uv run uvicorn --factory workers.click_worker:create_app \
         --host 0.0.0.0 --port 8001
 
 One process hosts every enabled consumer group. Per group, TWO FastStream
@@ -46,16 +46,25 @@ from faststream.redis.annotations import Redis, RedisMessage
 from pymongo.asynchronous.mongo_client import AsyncMongoClient
 
 from app.config import AppSettings, ClickEventsSettings
-from app.dependencies.wiring import build_account_erasure_service, build_click_service
+from app.dependencies.wiring import (
+    build_account_erasure_service,
+    build_billing_provider,
+    build_click_service,
+    build_entitlement_service,
+    build_entitlement_store,
+    build_lifecycle_service,
+)
 from app.infrastructure.cache.redis_client import create_redis_client
 from app.infrastructure.cache.url_cache import UrlCache
 from app.infrastructure.cloudflare_kv import CloudflareKVClient
+from app.infrastructure.email.zeptomail import ZeptoMailProvider
 from app.infrastructure.geoip import GeoIPService
 from app.infrastructure.http_client import HttpClient
 from app.infrastructure.llm import LlmTaskRunner
 from app.infrastructure.logging import get_logger, setup_logging
 from app.infrastructure.ops_notify import DiscordOpsNotifier
 from app.infrastructure.web_risk import ENFORCEMENT_THREAT_TYPES, WebRiskClient
+from app.repositories.blocked_image_hash_repository import BlockedImageHashRepository
 from app.repositories.blocked_url_repository import BlockedUrlRepository
 from app.repositories.click_repository import ClickRepository
 from app.repositories.feed_domain_repository import FeedDomainRepository
@@ -75,8 +84,10 @@ from app.services.click.consumers import (
     StatsClickConsumer,
 )
 from app.services.click.consumers.hotness import HotUrlAction
+from app.services.click.live import LiveClickConsumer
 from app.services.edge_cache import PromoteToEdgeCacheAction
 from app.services.edge_cache.og_writethrough import OgEdgeWritethrough
+from app.services.entitlements.lifecycle import lifecycle_tasks
 from app.services.events.contract import DOMAIN_EVENTS_STREAM
 from app.services.events.sinks import InlineDomainEventSink
 from app.services.meta_tags.validator import MetaImageValidator
@@ -279,6 +290,19 @@ async def _build_runtime(
             )
         )
 
+    if "live" in groups:
+        # Presence keys and live streams ride the cache Redis: ephemeral, and
+        # kept off the noeviction queue Redis that holds the click stream.
+        runtime.consumers["live"] = LiveClickConsumer(
+            cache_redis,
+            GeoIPService(settings.geoip_country_db, settings.geoip_city_db),
+        )
+        if cache_redis is None:
+            log.warning(
+                "live_group_idle",
+                detail="REDIS_URI is not set, so the live feed has nowhere to write.",
+            )
+
     if "hotness" in groups:
         # Window counters live on the queue Redis (noeviction) — a separate
         # decode_responses client from the broker's internal bytes client.
@@ -324,6 +348,9 @@ async def _build_runtime(
                         system_domain=settings.system_default_domain,
                         ttl_seconds=edge.ttl_seconds,
                         ttl_jitter_ratio=edge.ttl_jitter_ratio,
+                        entitlements=build_entitlement_service(
+                            db, settings, cache_redis
+                        ),
                     )
                 )
                 log.info(
@@ -366,6 +393,7 @@ async def _build_runtime(
             max_bytes=mt.fetch_max_bytes,
             max_redirects=mt.fetch_max_redirects,
             user_agent=mt.fetch_user_agent,
+            blocked_image_hashes=BlockedImageHashRepository(db["blocked_image_hashes"]),
         )
         log.info("meta_image_validator_registered", stream=mt.stream)
 
@@ -580,6 +608,23 @@ async def _build_runtime(
             db, settings, runtime.http_client, runtime.cache_redis
         )
         feature_tasks.append(erasure_sweep_task(erasure_service))
+        ent_store = build_entitlement_store(db, runtime.cache_redis)
+        feature_tasks.extend(
+            lifecycle_tasks(
+                build_lifecycle_service(
+                    db,
+                    settings,
+                    store=ent_store,
+                    entitlements=build_entitlement_service(
+                        db, settings, runtime.cache_redis, store=ent_store
+                    ),
+                    provider=build_billing_provider(settings, runtime.http_client),
+                    mailer=ZeptoMailProvider(
+                        settings.email, runtime.http_client, app_url=settings.app_url
+                    ),
+                )
+            )
+        )
         scheduler = TaskScheduler(
             ScheduledTaskRepository(db["scheduled_tasks"]),
             build_task_registry(feature_tasks),
@@ -633,12 +678,20 @@ def _register_group(
     consumer_suffix: str,
     consumer_for: Any,
 ) -> None:
-    """Register the reader + claimer subscriber pair for one group."""
-    guard = ClaimDeadLetterGuard(
-        stream=ce.stream,
-        group=group,
-        dlq_stream=ce.dlq_stream,
-        max_deliveries=ce.max_deliveries,
+    """Register the reader + claimer subscriber pair for one group.
+
+    The ``live`` group is best effort: its consumer never raises and a
+    dead letter would only hold back trimming, so it has no DLQ guard.
+    """
+    guard = (
+        None
+        if group == "live"
+        else ClaimDeadLetterGuard(
+            stream=ce.stream,
+            group=group,
+            dlq_stream=ce.dlq_stream,
+            max_deliveries=ce.max_deliveries,
+        )
     )
 
     async def reader(body: Any) -> None:
@@ -657,7 +710,7 @@ def _register_group(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return  # dead-lettered; normal return lets FastStream XACK
         await consumer_for(group).consume(body)
 
@@ -703,7 +756,7 @@ def _register_safety(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await safety_consumer_for().consume(body)
 
@@ -751,7 +804,7 @@ def _register_safety_deep(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await deep_consumer_for().consume(body)
 
@@ -797,7 +850,7 @@ def _register_meta_image(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await validator_for().consume(body)
 
@@ -847,7 +900,7 @@ def _register_domain_webhooks(
 
     async def claimer(body: Any, msg: RedisMessage, redis: Redis) -> None:
         message_id = _first_message_id(msg)
-        if message_id and await guard.intercept(redis, message_id, body):
+        if guard and message_id and await guard.intercept(redis, message_id, body):
             return
         await domain_consumer_for().consume(body)
 

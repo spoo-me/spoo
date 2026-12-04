@@ -183,13 +183,15 @@ class TestFormatValidation:
         # Manually override the format to simulate an invalid one getting through
         object.__setattr__(query, "format", "pdf")
         with pytest.raises(ValidationError, match="invalid format"):
-            await svc.export(query=query, owner_id=None)
+            await svc.export(query=query, owner_id=None, window_days=90)
 
     @pytest.mark.asyncio
     async def test_known_formats_do_not_raise(self):
         for fmt in ("json", "xml", "csv", "xlsx"):
             svc, _ = make_service()
-            result = await svc.export(query=_export_query(fmt), owner_id=None)
+            result = await svc.export(
+                query=_export_query(fmt), owner_id=None, window_days=90
+            )
             assert len(result.content) > 0, f"{fmt} produced empty content"
 
 
@@ -200,13 +202,17 @@ class TestReturnType:
     @pytest.mark.asyncio
     async def test_returns_export_result(self):
         svc, _ = make_service()
-        result = await svc.export(query=_export_query("json"), owner_id=None)
+        result = await svc.export(
+            query=_export_query("json"), owner_id=None, window_days=90
+        )
         assert isinstance(result, ExportResult)
 
     @pytest.mark.asyncio
     async def test_mimetype_and_filename_come_from_formatter(self):
         svc, _ = make_service()
-        result = await svc.export(query=_export_query("json"), owner_id=None)
+        result = await svc.export(
+            query=_export_query("json"), owner_id=None, window_days=90
+        )
         assert result.mimetype == "application/json"
         assert result.filename == "spoo-me-export.json"
 
@@ -218,25 +224,26 @@ class TestDelegation:
     @pytest.mark.asyncio
     async def test_calls_stats_service_query_once(self):
         svc, stats_svc = make_service()
-        await svc.export(query=_export_query("json"), owner_id=None)
+        await svc.export(query=_export_query("json"), owner_id=None, window_days=90)
         stats_svc.query.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_passes_query_to_stats_service(self):
         svc, stats_svc = make_service()
         query = _export_query("json")
-        await svc.export(query=query, owner_id=None)
+        await svc.export(query=query, owner_id=None, window_days=90)
         stats_svc.query.assert_awaited_once()
         call_args = stats_svc.query.call_args
         assert call_args[0][0] is query, "must forward the exact query object"
         assert call_args[0][1] is None, "must forward owner_id as-is"
+        assert call_args[1]["window_days"] == 90
 
     @pytest.mark.asyncio
     async def test_stats_service_error_propagates(self):
         svc, stats_svc = make_service()
         stats_svc.query.side_effect = NotFoundError("not found")
         with pytest.raises(NotFoundError):
-            await svc.export(query=_export_query("json"), owner_id=None)
+            await svc.export(query=_export_query("json"), owner_id=None, window_days=90)
 
     @pytest.mark.asyncio
     async def test_custom_formatter_is_called(self):
@@ -256,7 +263,7 @@ class TestDelegation:
         # Build a query with a valid format then override to "custom"
         query = _export_query("json")
         object.__setattr__(query, "format", "custom")
-        result = await svc.export(query=query, owner_id=None)
+        result = await svc.export(query=query, owner_id=None, window_days=90)
         custom_fmt.serialize.assert_called_once_with(SAMPLE_STATS)
         assert result.content == b"custom"
         assert result.mimetype == "application/custom"
@@ -312,24 +319,29 @@ class TestExportLink:
         query = _link_export_query("json")
         url = _make_url_doc()
 
-        await svc.export_link(query=query, url=url)
+        await svc.export_link(query=query, url=url, window_days=90)
 
         stats_svc.query_link.assert_awaited_once()
         call_args = stats_svc.query_link.call_args
         assert call_args[0][0] is query, "must forward the exact query object"
         assert call_args[0][1] is url, "must forward the resolved URL doc"
+        assert call_args[1]["window_days"] == 90
         stats_svc.query.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_filename_derived_from_alias(self):
         svc, _ = make_link_service()
-        result = await svc.export_link(_link_export_query("json"), _make_url_doc())
+        result = await svc.export_link(
+            _link_export_query("json"), _make_url_doc(), window_days=90
+        )
         assert result.filename == "spoo-me-export-mylink.json"
 
     @pytest.mark.asyncio
     async def test_csv_filename_keeps_format_suffix(self):
         svc, _ = make_link_service()
-        result = await svc.export_link(_link_export_query("csv"), _make_url_doc())
+        result = await svc.export_link(
+            _link_export_query("csv"), _make_url_doc(), window_days=90
+        )
         assert result.filename == "spoo-me-export-mylink-csv.zip"
 
     @pytest.mark.asyncio
@@ -338,7 +350,7 @@ class TestExportLink:
         # must never 500 the download.
         svc, _ = make_link_service()
         url = _make_url_doc(alias="🚀🎉")
-        result = await svc.export_link(_link_export_query("json"), url)
+        result = await svc.export_link(_link_export_query("json"), url, window_days=90)
         assert result.filename == f"spoo-me-export-{url.id}.json"
         result.filename.encode("latin-1")
 
@@ -348,7 +360,7 @@ class TestExportLink:
         query = _link_export_query("json")
         object.__setattr__(query, "format", "pdf")
         with pytest.raises(ValidationError, match="invalid format"):
-            await svc.export_link(query=query, url=_make_url_doc())
+            await svc.export_link(query=query, url=_make_url_doc(), window_days=90)
         stats_svc.query_link.assert_not_awaited()
 
     @pytest.mark.asyncio
@@ -356,4 +368,28 @@ class TestExportLink:
         svc, stats_svc = make_link_service()
         stats_svc.query_link.side_effect = NotFoundError("not found")
         with pytest.raises(NotFoundError):
-            await svc.export_link(_link_export_query("json"), _make_url_doc())
+            await svc.export_link(
+                _link_export_query("json"), _make_url_doc(), window_days=90
+            )
+
+
+class TestRealStatsServiceExport:
+    @pytest.mark.asyncio
+    async def test_export_and_export_link_work_against_real_stats_service(self):
+        click_repo = AsyncMock()
+        click_repo.aggregate.return_value = []
+        url_repo = AsyncMock()
+        url_repo.list_claimed_ids.return_value = []
+        real_stats = StatsService(click_repo=click_repo, url_repo=url_repo)
+        svc = ExportService(stats_service=real_stats, formatters=default_formatters())
+        owner_id = "a" * 24
+
+        res = await svc.export(_export_query("json"), owner_id, window_days=90)
+        assert res.mimetype == "application/json"
+        assert len(res.content) > 0
+
+        link_res = await svc.export_link(
+            _link_export_query("json"), _make_url_doc(), window_days=90
+        )
+        assert link_res.mimetype == "application/json"
+        assert len(link_res.content) > 0

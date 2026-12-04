@@ -12,6 +12,7 @@ boto3/aioboto3 were rejected (dependency tree + lifecycle mismatch).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlparse
@@ -38,6 +39,25 @@ _NOSNIFF = "nosniff"
 
 # Local MinIO-style dev endpoints may skip TLS; everything else must not.
 _LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+_WARM_TIMEOUT_SECONDS = 5.0
+_WARM_USER_AGENT = "spoo-cache-warm/1.0"
+
+
+def is_r2_dev_url(url: str | None) -> bool:
+    """Return True when *url* points at a managed *.r2.dev development host."""
+    if not url:
+        return False
+    host = (urlparse(url).hostname or "").lower()
+    return host == "r2.dev" or host.endswith(".r2.dev")
+
+
+def _can_warm_public_url(url: str) -> bool:
+    """Only warm proxied HTTPS custom domains; skip r2.dev and loopback."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not host:
+        return False
+    return host not in _LOOPBACK_HOSTS and not is_r2_dev_url(url)
 
 
 def _parse_list_objects(xml_text: str) -> tuple[list[str], bool, str | None]:
@@ -71,6 +91,7 @@ class R2StorageClient:
         public_base_url: str | None,
         endpoint_url: str | None = None,
         request_timeout_seconds: float = 15.0,
+        warm_on_put: bool = False,
     ) -> None:
         self._http = http_client
         self._account_id = account_id
@@ -78,6 +99,8 @@ class R2StorageClient:
         self._secret_access_key = secret_access_key
         self._bucket = bucket
         self._public_base_url = (public_base_url or "").rstrip("/")
+        self._warm_on_put = warm_on_put and _can_warm_public_url(self._public_base_url)
+        self._bg_tasks: set[asyncio.Task] = set()
         self._endpoint = (
             endpoint_url.rstrip("/")
             if endpoint_url
@@ -146,7 +169,40 @@ class R2StorageClient:
             )
             raise R2StorageError("Image upload failed")
         log.info("r2_put_succeeded", key=key, bytes=len(data))
-        return self.public_url(key)
+        url = self.public_url(key)
+        if self._warm_on_put:
+            self._schedule_warm(url, key)
+        return url
+
+    def _schedule_warm(self, url: str, key: str) -> None:
+        """Best-effort background GET so Cloudflare caches and CSAM-scans on upload."""
+        try:
+            task = asyncio.create_task(self._warm_public_url(url, key))
+        except RuntimeError:
+            return
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
+
+    async def _warm_public_url(self, url: str, key: str) -> None:
+        try:
+            resp = await self._http.request(
+                "GET",
+                url,
+                headers={"User-Agent": _WARM_USER_AGENT},
+                timeout=_WARM_TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            log.warning("r2_cache_warm_failed", key=key, error=str(exc))
+            return
+        if resp.status_code == 451:
+            log.error("r2_cache_warm_legal_block", key=key, url=url, status=451)
+            return
+        log.info(
+            "r2_cache_warm_done",
+            key=key,
+            status=resp.status_code,
+            cf_cache=resp.headers.get("cf-cache-status"),
+        )
 
     async def list_keys(self, prefix: str) -> list[str]:
         """List every object key under *prefix* (paginated ListObjectsV2).

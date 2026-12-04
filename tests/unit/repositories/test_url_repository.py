@@ -171,6 +171,20 @@ class TestUrlRepository:
         )
 
     @pytest.mark.asyncio
+    async def test_increment_clicks_counts_a_scan_in_both_counters(self):
+        col = make_collection()
+        col.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
+        ts = datetime(2024, 6, 1, tzinfo=timezone.utc)
+        await self._repo(col).increment_clicks(URL_OID, last_click_time=ts, scan=True)
+        col.update_one.assert_awaited_once_with(
+            {"_id": URL_OID},
+            {
+                "$inc": {"total_clicks": 1, "qr_scans": 1},
+                "$max": {"last_click": ts},
+            },
+        )
+
+    @pytest.mark.asyncio
     async def test_increment_clicks_uses_now_when_no_time(self):
         col = make_collection()
         col.update_one = AsyncMock(return_value=MagicMock(matched_count=1))

@@ -17,3 +17,7 @@ class ClickEventSink(Protocol):
     """
 
     async def emit(self, event: ClickEvent) -> None: ...
+
+    async def emit_many(self, events: list[ClickEvent]) -> None:
+        """Batch form for producers that hold many events at once."""
+        ...

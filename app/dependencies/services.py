@@ -2,7 +2,7 @@
 Service dependency providers.
 
 Each function is a thin lookup that returns the singleton service instance
-built during application startup in the lifespan (factory.py).  No per-request
+built during application startup in the lifespan (app.py).  No per-request
 object construction — services are stateless and shared across requests.
 """
 
@@ -13,7 +13,7 @@ from typing import Annotated
 from bson import ObjectId
 from fastapi import Depends, Request
 
-from app.errors import NotFoundError
+from app.errors import NotConfiguredError, NotFoundError
 from app.repositories.app_grant_repository import AppGrantRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.models.user import UserDoc
@@ -23,8 +23,11 @@ from app.services.auth.credentials import CredentialService
 from app.services.auth.device import DeviceAuthService
 from app.services.auth.password import PasswordService
 from app.services.auth.verification import EmailVerificationService
+from app.services.billing.service import BillingService
 from app.services.bulk_url_service import BulkUrlService
 from app.services.click import ClickService
+from app.services.click.history import ClickHistoryService
+from app.services.click.live_stream import LiveClickStream
 from app.services.click.sinks import ClickEventSink
 from app.services.contact_service import ContactService
 from app.services.custom_domain_service import CustomDomainService
@@ -36,6 +39,7 @@ from app.services.page_layout_service import PageLayoutService
 from app.services.profile_picture_service import ProfilePictureService
 from app.services.public_preview_service import PublicPreviewService
 from app.services.public_stats_service import PublicStatsService
+from app.services.qr_logo_service import QrLogoService
 from app.services.report_intake_service import ReportIntakeService
 from app.services.safety.policy import UrlPolicyService
 from app.services.stats_service import StatsService
@@ -43,6 +47,10 @@ from app.services.tag_service import TagService
 from app.services.url_expand_service import UrlExpandService
 from app.services.url_service import UrlService
 from app.services.webhooks.service import WebhookService
+
+
+def get_billing_service(request: Request) -> BillingService:
+    return request.app.state.billing_service
 
 
 def get_url_service(request: Request) -> UrlService:
@@ -125,6 +133,10 @@ def get_profile_picture_service(request: Request) -> ProfilePictureService:
     return request.app.state.profile_picture_service
 
 
+def get_qr_logo_service(request: Request) -> QrLogoService:
+    return request.app.state.qr_logo_service
+
+
 def get_contact_service(request: Request) -> ContactService:
     return request.app.state.contact_service
 
@@ -135,6 +147,17 @@ def get_click_service(request: Request) -> ClickService:
 
 def get_click_sink(request: Request) -> ClickEventSink:
     return request.app.state.click_sink
+
+
+def get_click_history_service(request: Request) -> ClickHistoryService:
+    return request.app.state.click_history_service
+
+
+def get_live_click_stream(request: Request) -> LiveClickStream:
+    stream = request.app.state.live_click_stream
+    if stream is None:
+        raise NotConfiguredError("The live click stream needs REDIS_URI")
+    return stream
 
 
 def get_app_grant_repo(request: Request) -> AppGrantRepository:
@@ -172,6 +195,7 @@ def get_webhook_service(request: Request) -> WebhookService:
 # ── Annotated type aliases — Depends shortcuts for route signatures ──────────
 
 UrlSvc = Annotated[UrlService, Depends(get_url_service)]
+BillingSvc = Annotated[BillingService, Depends(get_billing_service)]
 UrlPolicy = Annotated[UrlPolicyService, Depends(get_url_policy)]
 BulkUrlSvc = Annotated[BulkUrlService, Depends(get_bulk_url_service)]
 TagSvc = Annotated[TagService, Depends(get_tag_service)]
@@ -189,12 +213,15 @@ AccountDeletionSvc = Annotated[
     AccountDeletionService, Depends(get_account_deletion_service)
 ]
 OAuthSvc = Annotated[OAuthService, Depends(get_oauth_service)]
+QrLogoSvc = Annotated[QrLogoService, Depends(get_qr_logo_service)]
 ProfilePictureSvc = Annotated[
     ProfilePictureService, Depends(get_profile_picture_service)
 ]
 ContactSvc = Annotated[ContactService, Depends(get_contact_service)]
 ClickSvc = Annotated[ClickService, Depends(get_click_service)]
 ClickSink = Annotated[ClickEventSink, Depends(get_click_sink)]
+ClickHistorySvc = Annotated[ClickHistoryService, Depends(get_click_history_service)]
+LiveClickStreamSvc = Annotated[LiveClickStream, Depends(get_live_click_stream)]
 AppGrantRepo = Annotated[AppGrantRepository, Depends(get_app_grant_repo)]
 FeatureFlagSvc = Annotated[FeatureFlagService, Depends(get_feature_flag_service)]
 CustomDomainSvc = Annotated[CustomDomainService, Depends(get_custom_domain_service)]

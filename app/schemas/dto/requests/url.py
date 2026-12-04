@@ -21,6 +21,7 @@ from pydantic import (
 
 from app.schemas.dto.base import RequestBase
 from app.schemas.dto.requests._descriptions import LIST_URLS_FILTER_DESC
+from app.schemas.dto.requests.qr_style import QrStyleRequest
 from app.schemas.models.url import UrlStatus
 from app.shared.datetime_utils import parse_datetime
 from app.shared.emoji_policy import is_emoji_only_shape
@@ -28,7 +29,9 @@ from app.shared.tags import TAGS_MAX_PER_LINK, normalise_tags
 from app.shared.url_utils import normalise_fqdn
 from app.shared.validators import normalise_object_ids
 
-ALLOWED_SORT_FIELDS = frozenset({"created_at", "last_click", "total_clicks"})
+ALLOWED_SORT_FIELDS = frozenset(
+    {"created_at", "last_click", "total_clicks", "qr_scans"}
+)
 
 _GEO_URL_MAX_LENGTH = 8192  # same bound as long_url
 
@@ -372,6 +375,13 @@ class CreateUrlRequest(RequestBase):
     meta_tags: MetaTagsRequest | None = Field(
         default=None, description=_META_TAGS_FIELD_DESC
     )
+    qr_style: QrStyleRequest | None = Field(
+        default=None,
+        description=(
+            "How this link's QR code looks, overriding the account's QR style. "
+            "On update, pass `null` to go back to the account style."
+        ),
+    )
 
     @field_validator("alias")
     @classmethod
@@ -549,6 +559,13 @@ class UpdateUrlRequest(RequestBase):
     meta_tags: MetaTagsRequest | None = Field(
         default=None, description=_META_TAGS_FIELD_DESC
     )
+    qr_style: QrStyleRequest | None = Field(
+        default=None,
+        description=(
+            "How this link's QR code looks, overriding the account's QR style. "
+            "On update, pass `null` to go back to the account style."
+        ),
+    )
 
     @field_validator("alias")
     @classmethod
@@ -633,7 +650,7 @@ class ListUrlsQuery(RequestBase):
         description="Items per page (default: 20, max: 100)",
         examples=[20],
     )
-    sort_by: Literal["created_at", "last_click", "total_clicks"] = Field(
+    sort_by: Literal["created_at", "last_click", "total_clicks", "qr_scans"] = Field(
         default="created_at",
         alias="sortBy",
         description="Field to sort by",

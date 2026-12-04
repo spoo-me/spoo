@@ -67,6 +67,34 @@ class BaseRepository(Generic[T]):
             )
             raise
 
+    async def _find_many(
+        self,
+        query: dict,
+        *,
+        sort: list[tuple[str, int]] | None = None,
+        limit: int | None = 500,
+    ) -> list[T]:
+        """Find matching documents and convert each via ``T.from_mongo()``.
+        ``limit=None`` returns them all."""
+        try:
+            cursor = self._col.find(query)
+            if sort:
+                cursor = cursor.sort(sort)
+            if limit is not None:
+                cursor = cursor.limit(limit)
+            docs = await cursor.to_list(length=limit)
+            model_cls = self._resolve_model()
+            return [model_cls.from_mongo(d) for d in docs]  # type: ignore[union-attr]
+        except PyMongoError as exc:
+            log.error(
+                "repo_find_many_failed",
+                collection=self._collection_name,
+                query_keys=list(query.keys()),
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise
+
     async def _find_one_raw(
         self, query: dict, projection: dict | None = None
     ) -> dict | None:
@@ -186,10 +214,13 @@ class BaseRepository(Generic[T]):
             )
             raise
 
-    async def _aggregate(self, pipeline: list[dict]) -> list[dict]:
+    async def _aggregate(
+        self, pipeline: list[dict], *, max_time_ms: int | None = None
+    ) -> list[dict]:
         """Run an aggregation pipeline and return all result documents."""
         try:
-            cursor = await self._col.aggregate(pipeline)
+            kwargs = {"maxTimeMS": max_time_ms} if max_time_ms is not None else {}
+            cursor = await self._col.aggregate(pipeline, **kwargs)
             return await cursor.to_list(length=None)
         except PyMongoError as exc:
             log.error(

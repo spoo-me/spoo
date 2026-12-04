@@ -23,6 +23,7 @@ from app.dependencies.wiring import wire_services
 from app.infrastructure.bootstrap.system_default_domain import (
     ensure_system_default_domain,
 )
+from app.infrastructure.cache.redis_client import create_blocking_redis_client
 from app.infrastructure.email.zeptomail import ZeptoMailProvider
 from app.infrastructure.geoip import GeoIPService
 from app.infrastructure.http_client import HttpClient
@@ -30,6 +31,7 @@ from app.infrastructure.logging import get_logger
 from app.infrastructure.oauth_clients import OAUTH_STATE_TTL_SECONDS, init_oauth
 from app.infrastructure.queue_redis import connect_queue_redis
 from app.infrastructure.templates import configure_template_globals, templates
+from app.middleware.entitlements import EntitlementsVersionMiddleware
 from app.middleware.error_handler import register_error_handlers
 from app.middleware.logging import RequestLoggingMiddleware
 from app.middleware.openapi import (
@@ -53,12 +55,14 @@ from app.routes.api_v1 import router as api_v1_router
 from app.routes.auth import router as auth_router
 from app.routes.dashboard_routes import router as dashboard_router
 from app.routes.health_routes import router as health_router
+from app.routes.internal_routes import router as internal_router
 from app.routes.legacy.stats import router as legacy_stats_router
 from app.routes.legacy.url_shortener import router as legacy_url_router
 from app.routes.oauth_routes import router as oauth_router
 from app.routes.redirect_routes import router as redirect_router
 from app.routes.static_routes import router as static_router
 from app.schemas.models.app import AppStatus
+from app.services.click.live_stream import LIVE_READ_TIMEOUT_SECONDS
 from app.services.safety.feeds import ensure_feed_seeds
 from app.shared.app_registry import load_app_registry
 
@@ -126,6 +130,17 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         # sink to inline in wiring.
         queue_redis = await connect_queue_redis(settings.click_events)
         app.state.queue_redis = queue_redis
+
+        # Live click feed reads the cache Redis with XREAD BLOCK, which needs
+        # its own long-timeout client (see create_blocking_redis_client).
+        live_redis = (
+            create_blocking_redis_client(
+                settings.redis.redis_uri, read_timeout=LIVE_READ_TIMEOUT_SECONDS
+            )
+            if redis_client is not None
+            else None
+        )
+        app.state.live_redis = live_redis
 
         # OAuth clients — stored on app.state for route-layer access
         _, oauth_providers = init_oauth(settings.oauth)
@@ -240,6 +255,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             await redis_client.aclose()
         if queue_redis is not None:
             await queue_redis.aclose()
+        if live_redis is not None:
+            await live_redis.aclose()
         await http_client.aclose()
 
     app = FastAPI(
@@ -314,6 +331,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     #    writes view_rate_limit into shared scope state during endpoint
     #    execution, before any response starts flowing outward
     app.add_middleware(RateLimitHeadersMiddleware)
+    # 8. Entitlement version header on authenticated responses; reads the
+    #    version the Entitled dependency stored, or one cache lookup.
+    app.add_middleware(EntitlementsVersionMiddleware)
 
     # ── Error handlers + rate limiter ────────────────────────────────────
     app.state.limiter = limiter
@@ -326,6 +346,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     # ── Routers ──────────────────────────────────────────────────────────
     app.include_router(health_router)
+    app.include_router(internal_router)
     app.include_router(auth_router)
     app.include_router(oauth_router)
     app.include_router(api_v1_router)

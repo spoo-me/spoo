@@ -1,6 +1,8 @@
 """
 DELETE /api/v1/me                — request account deletion (grace period)
-GET    /api/v1/me/features       — per-account feature availability
+GET    /api/v1/me/entitlements   — plan, feature states, limits, version
+POST   /api/v1/me/pro-onboarding — mark the Pro tour as seen
+GET    /api/v1/me/features       — the features map alone
 GET    /api/v1/me/layouts/{page} — fetch the saved dashboard layout (null = default)
 PUT    /api/v1/me/layouts/{page} — save the layout document verbatim
 DELETE /api/v1/me/layouts/{page} — reset to default (idempotent)
@@ -23,11 +25,16 @@ from fastapi import APIRouter, Path, Request
 
 from app.dependencies import (
     AccountDeletionSvc,
+    Entitled,
+    EntitlementSvc,
     FeatureFlagSvc,
     JwtUser,
     PageLayoutSvc,
     ProfilePictureSvc,
+    QrLogoSvc,
+    UserRepo,
 )
+from app.errors import ForbiddenError
 from app.middleware.openapi import AUTH_RESPONSES
 from app.middleware.rate_limiter import Limits, limiter
 from app.schemas.dto.requests.account import DeleteAccountRequest
@@ -36,13 +43,23 @@ from app.schemas.dto.requests.profile_pictures import (
     SetProfilePictureRequest,
     UploadProfilePictureRequest,
 )
+from app.schemas.dto.requests.qr_style import QrLogoUploadRequest
 from app.schemas.dto.responses.account import AccountDeletionResponse
+from app.schemas.dto.responses.entitlements import (
+    EntitlementsResponse,
+    LimitBlock,
+    OverLimitBlock,
+    PlanBlock,
+)
 from app.schemas.dto.responses.features import FeaturesResponse
 from app.schemas.dto.responses.layouts import LayoutResponse
 from app.schemas.dto.responses.profile_pictures import (
     AvailablePicturesResponse,
     ProfilePictureMessageResponse,
 )
+from app.schemas.dto.responses.qr_style import QrLogoListResponse, QrLogoResponse
+from app.services.feature_flag_service import QR_CUSTOM_LOGO_FLAG
+from app.services.features.catalog import Plan, int_features
 
 router = APIRouter(prefix="/me", tags=["Me"])
 
@@ -103,17 +120,87 @@ async def get_my_features(
     request: Request,
     user: JwtUser,
     flag_service: FeatureFlagSvc,
+    entitlements: Entitled,
 ) -> FeaturesResponse:
     """Return the availability state of every gated feature for this account.
 
     States: `enabled` (render it), `hidden` (the feature doesn't exist for
-    this account), `locked` (reserved — render as upgrade-gated once plans
-    ship). Treat features missing from the map as `hidden`. Never used for
-    enforcement — the write endpoints enforce the same gates server-side.
+    this account), `locked` (render it upgrade-gated: the plan does not
+    include it). Treat features missing from the map as `hidden`. Never used
+    for enforcement — the write endpoints enforce the same gates server-side.
 
     **Authentication**: Required.
     """
-    return FeaturesResponse(features=await flag_service.states_for(user))
+    return FeaturesResponse(features=await flag_service.states_for(user, entitlements))
+
+
+@router.get(
+    "/entitlements",
+    responses=AUTH_RESPONSES,
+    operation_id="getMyEntitlements",
+    summary="My Entitlements",
+)
+@limiter.limit(Limits.DASHBOARD_READ)
+async def get_my_entitlements(
+    request: Request,
+    user: JwtUser,
+    flag_service: FeatureFlagSvc,
+    entitlements: Entitled,
+    entitlement_service: EntitlementSvc,
+) -> EntitlementsResponse:
+    """Return the account's plan, feature states, limits with live usage, and
+    the entitlement version.
+
+    `version` changes on every subscription or override write. After a
+    checkout, poll until it changes; on every authenticated response,
+    compare it with the `X-Entitlements-Version` header and refetch when
+    they differ.
+
+    **Authentication**: Required.
+    """
+    features = await flag_service.states_for(user, entitlements)
+    used = await entitlement_service.usage_for(user.user_id)
+    paused = await entitlement_service.over_limit_for(user.user_id)
+    return EntitlementsResponse(
+        version=entitlements.version,
+        plan=PlanBlock(
+            name=entitlements.plan.value,
+            status=entitlements.status.value if entitlements.status else None,
+            until=entitlements.until,
+            founding=entitlements.founding,
+            renews=entitlements.renews,
+            kind=entitlements.kind,
+        ),
+        features=features,
+        limits={
+            f.key: LimitBlock(max=entitlements.limit(f.key), used=used.get(f.key))
+            for f in int_features()
+        },
+        over_limit={k: OverLimitBlock(paused=v) for k, v in paused.items()},
+    )
+
+
+@router.post(
+    "/pro-onboarding",
+    status_code=204,
+    responses=AUTH_RESPONSES,
+    operation_id="completeProOnboarding",
+    summary="Complete Pro Onboarding",
+)
+@limiter.limit(Limits.DASHBOARD_WRITE)
+async def complete_pro_onboarding(
+    request: Request, user: JwtUser, user_repo: UserRepo, entitlements: Entitled
+) -> None:
+    """Record that this account has seen the Pro tour. Idempotent: the first
+    completion is kept, and it is read back as `user.pro_onboarded_at` on
+    `GET /auth/me`.
+
+    **Authentication**: Required. 403 on the free plan.
+    """
+    # Free is the only plan without the tour; self-host holds everything.
+    if entitlements.plan is Plan.FREE:
+        raise ForbiddenError("Pro plan required")
+    await user_repo.mark_pro_onboarded(user.user_id)
 
 
 # Closed set: every dashboard board the frontend actually renders. An
@@ -289,3 +376,64 @@ async def unset_profile_picture(
     """
     await svc.unset_picture(user.user_id)
     return ProfilePictureMessageResponse(message="Profile picture removed")
+
+
+@router.get(
+    "/qr-logos",
+    responses=AUTH_RESPONSES,
+    operation_id="listQrLogos",
+    summary="List QR Logos",
+)
+@limiter.limit(Limits.LAYOUT_READ)
+async def list_qr_logos(
+    request: Request, user: JwtUser, qr_logos: QrLogoSvc
+) -> QrLogoListResponse:
+    """The logos you have uploaded for the middle of your QR codes.
+
+    **Authentication**: Required.
+    """
+    logos = await qr_logos.list(user.user_id)
+    return QrLogoListResponse(logos=[QrLogoResponse.from_doc(x) for x in logos])
+
+
+@router.post(
+    "/qr-logos",
+    responses=AUTH_RESPONSES,
+    operation_id="addQrLogo",
+    summary="Upload QR Logo",
+)
+@limiter.limit(Limits.PROFILE_PICTURE_UPLOAD)
+async def add_qr_logo(
+    request: Request,
+    body: QrLogoUploadRequest,
+    user: JwtUser,
+    entitlements: Entitled,
+    flag_svc: FeatureFlagSvc,
+    qr_logos: QrLogoSvc,
+) -> QrLogoResponse:
+    """Upload a logo for your QR codes. Uploading the same image again
+    returns the logo it already made.
+
+    **Authentication**: Required. **Plan**: Pro.
+    """
+    await flag_svc.require(QR_CUSTOM_LOGO_FLAG, user, entitlements=entitlements)
+    logo = await qr_logos.add(user.user_id, body.image, body.name)
+    return QrLogoResponse.from_doc(logo)
+
+
+@router.delete(
+    "/qr-logos/{logo_id}",
+    responses=AUTH_RESPONSES,
+    operation_id="deleteQrLogo",
+    summary="Remove QR Logo",
+    status_code=204,
+)
+@limiter.limit(Limits.PROFILE_PICTURE_UPLOAD)
+async def delete_qr_logo(
+    request: Request, logo_id: str, user: JwtUser, qr_logos: QrLogoSvc
+) -> None:
+    """Remove a logo from your list. Links already using it keep it.
+
+    **Authentication**: Required.
+    """
+    await qr_logos.remove(user.user_id, logo_id)

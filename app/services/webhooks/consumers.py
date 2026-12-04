@@ -82,6 +82,10 @@ class WebhookFanoutClickSink:
         self._geoip = geoip
         self._system_default_domain = system_default_domain
 
+    async def emit_many(self, events: list[Any]) -> None:
+        for event in events:
+            await self.emit(event)
+
     async def emit(self, event: Any) -> None:
         await self._inner.emit(event)
         try:

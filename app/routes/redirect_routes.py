@@ -11,10 +11,10 @@ import time
 from random import randrange
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import RedirectResponse, Response
 
-from app.dependencies import ClickSink, GeoIP, UrlSvc
+from app.dependencies import ClickSink, GeoIP, Settings, UrlSvc
 from app.errors import (
     BlockedUrlError,
     ExpiredRedirectError,
@@ -28,6 +28,7 @@ from app.infrastructure.logging import get_logger, should_sample
 from app.infrastructure.templates import templates
 from app.middleware.error_handler import REDIRECT_EDGE_INTERCEPTED_STATUSES
 from app.middleware.rate_limiter import Limits, limiter
+from app.routes.api_v1.qr import qr_image_response
 from app.schemas.enums.domain_status import DomainStatus
 from app.schemas.models.url import SchemaVersion
 from app.services.click.bot_detection import should_block_bot, wants_preview
@@ -156,6 +157,25 @@ def _error_page(
         status_code=status,
         headers={"X-Error-Code": slug} if slug is not None else None,
     )
+
+
+@router.get("/{alias}.qr", include_in_schema=False)
+@limiter.limit(Limits.QR_IMAGE)
+async def redirect_alias_qr(
+    alias: str,
+    request: Request,
+    url_service: UrlSvc,
+    settings: Settings,
+    size: int = Query(512, ge=64, le=1000),
+) -> Response:
+    """Friendly QR image URL on the main domain (Rebrandly's .qr trick).
+
+    Registered above the catch-all so the literal suffix wins; aliases are
+    alphanumeric or emoji-only, so the dot is unambiguous. Custom-tenant
+    hosts never reach here (the tenant allowlist stops at /{alias}), which
+    keeps .qr spoo.me-only like the + stats suffix.
+    """
+    return await qr_image_response(request, url_service, settings, alias, size)
 
 
 @router.api_route("/{short_code}", methods=["GET", "HEAD"], include_in_schema=False)
@@ -308,11 +328,14 @@ async def redirect_url(
             resolved_country=resolved_country,
             geo_matched=geo_matched,
             variant_index=variant_index,
+            destination=destination,
             # Raw capture only — ClickEvent sanitises and bounds these
             # structurally, same as the password-hash strip.
             utm_source=request.query_params.get("utm_source"),
             utm_medium=request.query_params.get("utm_medium"),
             utm_campaign=request.query_params.get("utm_campaign"),
+            # qr=1 is baked into every QR image the product renders.
+            trigger="qr" if request.query_params.get("qr") == "1" else "link",
             redirect_ms=int((time.perf_counter() - start_time) * 1000),
         )
         try:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from unittest.mock import AsyncMock
 
 from bson import ObjectId
 from fastapi.testclient import TestClient
@@ -17,6 +18,8 @@ from app.dependencies import get_current_user
 from app.dependencies.services import get_public_stats_service
 from app.infrastructure.crypto import hash_password
 from app.schemas.models.url import UrlV2Doc
+from app.services.entitlements import for_plan
+from app.services.features.catalog import Plan
 from app.services.public_link_resolver import PublicLinkResolver
 from app.services.public_stats_service import PublicStatsService
 from app.services.stats_service import StatsService
@@ -122,16 +125,21 @@ def _build_service(
     v1_docs: dict[str, dict[str, Any]] | None = None,
     emoji_docs: dict[str, dict[str, Any]] | None = None,
     click_repo: _CapturingClickRepo | None = None,
+    flag_on: bool = False,
 ) -> tuple[PublicStatsService, _CapturingClickRepo]:
     click_repo = click_repo or _CapturingClickRepo()
-    stats_service = StatsService(click_repo, _DictUrlRepo(), max_date_range_days=90)
+    stats_service = StatsService(click_repo, _DictUrlRepo())
     resolver = PublicLinkResolver(
         _DictUrlRepo(v2_docs),
         _DictLegacyRepo(v1_docs),
         _DictLegacyRepo(emoji_docs),
         system_default_domain=_DOMAIN,
     )
-    service = PublicStatsService(resolver, stats_service, max_date_range_days=90)
+    entitlements = AsyncMock()
+    entitlements.resolve_for = AsyncMock(return_value=for_plan(Plan.FREE))
+    flags = AsyncMock()
+    flags.is_enabled_for_owner = AsyncMock(return_value=flag_on)
+    service = PublicStatsService(resolver, stats_service, entitlements, flags)
     return service, click_repo
 
 
@@ -149,7 +157,11 @@ def _url(code: str, query: str = "") -> str:
     return f"/api/v1/public/stats/{code}{query}"
 
 
-_WINDOW = "?start_date=2026-01-05T00:00:00Z&end_date=2026-01-06T23:59:59Z&timezone=UTC"
+_DAY0 = (datetime.now(timezone.utc) - timedelta(days=5)).strftime("%Y-%m-%d")
+_DAY1 = (datetime.now(timezone.utc) - timedelta(days=4)).strftime("%Y-%m-%d")
+_DAY2 = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%d")
+_DAY3 = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%d")
+_WINDOW = f"?start_date={_DAY1}T00:00:00Z&end_date={_DAY2}T23:59:59Z&timezone=UTC"
 
 
 # ── 1. Missing and private answer byte-identically ────────────────────────────
@@ -374,12 +386,12 @@ def test_v1_wire_shape():
             "referrer": {"google_com": {"counts": 9, "ips": ["1.1.1.1"]}},
             "bots": {"Googlebot": 3, "Bingbot": 1},
             "counter": {
-                "2026-01-04": 3,
-                "2026-01-05": 5,
-                "2026-01-06": 7,
-                "2026-01-07": 2,
+                _DAY0: 3,
+                _DAY1: 5,
+                _DAY2: 7,
+                _DAY3: 2,
             },
-            "unique_counter": {"2026-01-05": 2, "2026-01-06": 4},
+            "unique_counter": {_DAY1: 2, _DAY2: 4},
         },
     )
     service, _ = _build_service(v1_docs={"legacy": doc})
@@ -422,14 +434,14 @@ def test_v1_wire_shape():
         {"bots": "Bingbot", "clicks": 1, "clicks_percentage": 25.0},
     ]
 
-    # Time series IS windowed ([2026-01-05, 2026-01-06]), ascending.
+    # Time series IS windowed ([_DAY1, _DAY2]), ascending.
     assert metrics["clicks_by_time"] == [
-        {"time": "2026-01-05", "clicks": 5, "clicks_percentage": 41.67},
-        {"time": "2026-01-06", "clicks": 7, "clicks_percentage": 58.33},
+        {"time": _DAY1, "clicks": 5, "clicks_percentage": 41.67},
+        {"time": _DAY2, "clicks": 7, "clicks_percentage": 58.33},
     ]
     assert metrics["unique_clicks_by_time"] == [
-        {"time": "2026-01-05", "unique_clicks": 2, "unique_clicks_percentage": 33.33},
-        {"time": "2026-01-06", "unique_clicks": 4, "unique_clicks_percentage": 66.67},
+        {"time": _DAY1, "unique_clicks": 2, "unique_clicks_percentage": 33.33},
+        {"time": _DAY2, "unique_clicks": 4, "unique_clicks_percentage": 66.67},
     ]
 
     summary = stats["summary"]
@@ -659,6 +671,7 @@ def test_v2_wire_scopes_match_by_url_id_not_short_code():
         "country",
         "city",
         "referrer",
+        "trigger",
     ]
 
     # The $match is scoped by meta.url_id — never meta.short_code — so a
@@ -837,3 +850,50 @@ def test_inverted_date_range_is_a_validation_error():
 
     assert resp.status_code == 400
     assert resp.json()["code"] == "validation_error"
+
+
+def _pro_service(doc: UrlV2Doc) -> tuple[PublicStatsService, _CapturingClickRepo]:
+    service, click_repo = _build_service(v2_docs=[doc])
+    service._entitlements.resolve_for = AsyncMock(return_value=for_plan(Plan.PRO))
+    return service, click_repo
+
+
+def _two_years_back() -> str:
+    start = datetime.now(timezone.utc) - timedelta(days=720)
+    return f"?start_date={start:%Y-%m-%dT%H:%M:%SZ}&timezone=UTC"
+
+
+def test_anonymous_visitor_is_clamped_to_the_free_window_on_a_pro_link():
+    doc = _make_v2_doc(alias="abc1234")
+    service, click_repo = _pro_service(doc)
+    with _client(service) as client:
+        resp = client.get(_url("abc1234", _two_years_back()))
+
+    assert resp.status_code == 200
+    since = click_repo.pipelines[0][0]["$match"]["clicked_at"]["$gte"]
+    assert datetime.now(timezone.utc) - since < timedelta(days=91)
+
+
+def test_owner_gets_the_plan_window_on_a_pro_link():
+    doc = _make_v2_doc(alias="abc1234")
+    service, click_repo = _pro_service(doc)
+    with _client(service, user=_make_user(user_id=doc.owner_id)) as client:
+        resp = client.get(_url("abc1234", _two_years_back()))
+
+    assert resp.status_code == 200
+    since = click_repo.pipelines[0][0]["$match"]["clicked_at"]["$gte"]
+    assert datetime.now(timezone.utc) - since > timedelta(days=700)
+
+
+def test_whitelabel_needs_the_flag_and_the_entitlement():
+    doc = _make_v2_doc(alias="abc1234")
+    service, _ = _pro_service(doc)
+    with _client(service) as client:
+        assert client.get(_url("abc1234")).json()["whitelabel"] is False
+    service, _ = _build_service(v2_docs=[doc], flag_on=True)
+    service._entitlements.resolve_for = AsyncMock(return_value=for_plan(Plan.PRO))
+    with _client(service) as client:
+        assert client.get(_url("abc1234")).json()["whitelabel"] is True
+    service, _ = _build_service(v2_docs=[doc], flag_on=True)
+    with _client(service) as client:
+        assert client.get(_url("abc1234")).json()["whitelabel"] is False

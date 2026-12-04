@@ -28,6 +28,10 @@ ErrorBody = TypedDict(  # noqa: UP013 — class syntax loses the markers here
         "details": NotRequired[Any],
         "message": NotRequired[str],
         "hint": NotRequired[str],
+        "feature": NotRequired[str],
+        "limit": NotRequired[str],
+        "max": NotRequired[int],
+        "current": NotRequired[int],
     },
 )
 
@@ -121,6 +125,65 @@ class ConflictError(AppError):
     error_code = "conflict"
 
 
+class NotCancellableError(ConflictError):
+    """The subscription has no scheduled-cancel step: prepaid, absent or already canceling."""
+
+    error_code = "not_cancellable"
+
+
+class NothingToResumeError(ConflictError):
+    """No scheduled cancel exists to undo."""
+
+    error_code = "nothing_to_resume"
+
+
+class RefundWindowClosedError(ConflictError):
+    """The last payment is outside the refund window or was already refunded."""
+
+    error_code = "refund_window_closed"
+
+
+class InvalidTransitionError(ConflictError):
+    """A subscription event arrived in a status it cannot legally change."""
+
+    error_code = "invalid_transition"
+
+
+class PlanRequiredError(ForbiddenError):
+    """The account's plan does not include the feature being written."""
+
+    error_code = "plan_required"
+
+    def __init__(self, feature: str) -> None:
+        super().__init__(f"{feature} is not included in your plan")
+        self.feature = feature
+
+    def to_dict(self) -> ErrorBody:
+        d = super().to_dict()
+        d["feature"] = self.feature
+        return d
+
+
+class LimitReachedError(ForbiddenError):
+    """A per-plan count limit is full; ``max`` and ``current`` let the UI
+    render the counter."""
+
+    error_code = "limit_reached"
+
+    def __init__(self, limit: str, *, max_: int, current: int) -> None:
+        super().__init__(f"{limit} limit reached ({current}/{max_})")
+        self.limit = limit
+        self.max = max_
+        self.current = current
+
+    def to_dict(self) -> ErrorBody:
+        d = super().to_dict()
+        d["limit"] = self.limit
+        d["max"] = self.max
+        d["current"] = self.current
+        return d
+
+
 class BlockedUrlError(AppError):
     status_code = 451
     error_code = "blocked"
@@ -152,6 +215,11 @@ class ExpiredRedirectError(GoneError):
         self.redirect_url = redirect_url
 
 
+class QrServiceError(AppError):
+    status_code = 503
+    error_code = "qr_service_unavailable"
+
+
 class RateLimitError(AppError):
     status_code = 429
     error_code = "rate_limit_exceeded"
@@ -165,6 +233,14 @@ class NotConfiguredError(AppError):
 
     status_code = 503
     error_code = "not_configured"
+
+
+class BillingProviderError(AppError):
+    """The billing provider answered with an error or not at all; the caller
+    retries or fails loudly, never guesses a plan state."""
+
+    status_code = 502
+    error_code = "billing_provider_error"
 
 
 class R2StorageError(AppError):

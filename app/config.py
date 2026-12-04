@@ -10,6 +10,7 @@ FLASK_SECRET_KEY is also accepted as an alias for backward compatibility
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from functools import cached_property
 from pathlib import Path
 from typing import Literal
@@ -164,7 +165,7 @@ class CustomDomainSettings(BaseSettings):
     even when False so the rollout has a clean code path to flip.
 
     All env vars must be prefixed ``CUSTOM_DOMAINS_`` so generic names
-    like ``ENABLED`` or ``MAX_PER_USER`` set elsewhere in the deploy
+    like ``ENABLED`` or ``MOCK_DCV`` set elsewhere in the deploy
     environment don't accidentally configure this feature.
     """
 
@@ -189,7 +190,6 @@ class CustomDomainSettings(BaseSettings):
     # All counts must be >= 1 — a zero quota silently bricks the feature
     # (every create raises QuotaExceeded with no log signal that the cause
     # is config, not abuse). Validators below fail container startup instead.
-    max_per_user: int = Field(default=1, ge=1)
     # Generous because CF's own DCV cadence can take 5-15 min per probe;
     # legitimate users may poll many times during initial activation.
     verify_attempts_per_hour: int = Field(default=60, ge=1)
@@ -231,7 +231,7 @@ class CustomDomainSettings(BaseSettings):
 
 # Consumer groups the click worker knows how to run. Adding a new consumer =
 # implement it in workers/click_worker.py and register its name here.
-CLICK_WORKER_GROUPS = ("stats", "hotness")
+CLICK_WORKER_GROUPS = ("stats", "hotness", "live")
 
 
 class ClickEventsSettings(BaseSettings):
@@ -349,6 +349,13 @@ class EdgeCacheSettings(BaseSettings):
     # block can't keep serving a stale card forever.
     og_ttl_seconds: int = Field(default=86_400, ge=60)
 
+    # Key id -> HMAC secret (JSON in env); several ids allow rotation. Empty disables ingest.
+    clicks_secrets: dict[str, str] = Field(default_factory=dict)
+
+    @property
+    def clicks_enabled(self) -> bool:
+        return bool(self.clicks_secrets)
+
     @property
     def enabled(self) -> bool:
         return bool(
@@ -388,6 +395,8 @@ class R2StorageSettings(BaseSettings):
     # 512KB decoded ≈ 683KB on the wire; WhatsApp reliability wants ≤300KB
     # anyway (surfaced as an API warning above that).
     upload_max_bytes: int = Field(default=512_000, ge=1024)
+    # Best-effort GET on proxied custom domains after upload so Cloudflare CSAM scans immediately.
+    warm_on_put: bool = True
 
     @property
     def enabled(self) -> bool:
@@ -460,7 +469,6 @@ class WebhookSettings(BaseSettings):
     enabled: bool = False
     runtime: Literal["auto", "worker", "embedded", "off"] = "auto"
 
-    max_endpoints: int = Field(default=5, ge=1)
     delivery_timeout_seconds: float = Field(default=15.0, gt=0)
     max_payload_bytes: int = Field(default=20_480, ge=1024)
     max_consecutive_failures: int = Field(default=10, ge=1)
@@ -667,6 +675,71 @@ class SchedulerSettings(BaseSettings):
     lease_seconds: int = Field(default=600, ge=30)
 
 
+class BillingSettings(BaseSettings):
+    """Billing provider and the display prices the plans endpoint shows.
+
+    ``BILLING_PROVIDER=none`` is self-host: no billing, and the resolver hands
+    every account the ``selfhost`` plan. Production must set it explicitly so
+    the cloud can never fall into self-host by omission. Prices are display
+    values only; the provider owns what is charged.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_prefix="BILLING_", extra="ignore"
+    )
+
+    provider: Literal["none", "paddle"] = "none"
+    pro_monthly_usd: int = Field(default=15, ge=0)
+    pro_year_usd: int = Field(default=144, ge=0)
+    founding_monthly_usd: int = Field(default=9, ge=0)
+    founding_year_usd: int = Field(default=90, ge=0)
+    founding_seats: int = Field(default=100, ge=0)
+    founding_window_days: int = Field(default=90, ge=0)
+    # The founding window opens when checkout opens; unset means closed.
+    founding_opened_at: datetime | None = None
+
+    paddle_env: Literal["sandbox", "production"] = "sandbox"
+    paddle_api_key: str = ""
+    paddle_webhook_secret: str = ""
+    paddle_price_pro_monthly: str = ""
+    paddle_price_pro_year: str = ""
+    paddle_discount_founding_first_monthly: str = ""
+    paddle_discount_founding_first_year: str = ""
+    paddle_discount_founding_renew_monthly: str = ""
+    paddle_discount_founding_renew_year: str = ""
+
+    @property
+    def selfhost(self) -> bool:
+        return self.provider == "none"
+
+    @property
+    def founding_until(self) -> datetime | None:
+        if self.founding_opened_at is None:
+            return None
+        return self.founding_opened_at + timedelta(days=self.founding_window_days)
+
+    @model_validator(mode="after")
+    def _paddle_needs_its_keys(self) -> BillingSettings:
+        if self.provider != "paddle":
+            return self
+        missing = [
+            name
+            for name in (
+                "paddle_api_key",
+                "paddle_webhook_secret",
+                "paddle_price_pro_monthly",
+                "paddle_price_pro_year",
+            )
+            if not getattr(self, name)
+        ]
+        if missing:
+            raise ValueError(
+                "BILLING_PROVIDER=paddle needs "
+                + ", ".join(f"BILLING_{m.upper()}" for m in missing)
+            )
+        return self
+
+
 class AppSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -727,14 +800,14 @@ class AppSettings(BaseSettings):
     clarity_id: str = ""
 
     # External service URLs
+    # Internal qr renderer (compose service `qr` on the shared network).
+    qr_service_url: str = "http://qr:8080"
     contact_webhook: str = ""
     url_report_webhook: str = ""
     hcaptcha_secret: str = ""
     hcaptcha_sitekey: str = ""
 
     # Service limits (overridable by self-hosters via env vars)
-    max_active_api_keys: int = 20
-    max_date_range_days: int = 90
     http_client_timeout: float = 5.0
     # Account deletion (GDPR Art. 17): days between the deletion request
     # and the erasure sweep purging the account (0 = purge on the next
@@ -776,8 +849,6 @@ class AppSettings(BaseSettings):
     # ── Field validators for safety-critical config ────────────────────
 
     @field_validator(
-        "max_active_api_keys",
-        "max_date_range_days",
         "max_emoji_alias_length",
         "emoji_generated_alias_length",
         "geo_rules_max_countries",
@@ -862,6 +933,7 @@ class AppSettings(BaseSettings):
     scheduler: SchedulerSettings | None = None
     llm: LlmSettings | None = None
     posthog_erasure: PostHogErasureSettings | None = None
+    billing: BillingSettings | None = None
 
     @model_validator(mode="after")
     def _populate_sub_configs_and_secret(self) -> AppSettings:
@@ -911,6 +983,8 @@ class AppSettings(BaseSettings):
             self.scheduler = SchedulerSettings()
         if self.posthog_erasure is None:
             self.posthog_erasure = PostHogErasureSettings()
+        if self.billing is None:
+            self.billing = BillingSettings()
         if self.webhooks.enabled and not self.secret_key:
             # Signing secrets are encrypted with a key derived from
             # SECRET_KEY; an empty master would mean a predictable key.
@@ -928,6 +1002,21 @@ class AppSettings(BaseSettings):
         # that in production would void the restore window. Refuse to boot.
         if self.env == "production" and self.account_deletion_grace_days < 1:
             raise ValueError("ACCOUNT_DELETION_GRACE_DAYS must be >= 1 in production")
+
+        # Unset means self-host, which hands every account every feature.
+        if self.env == "production" and "provider" not in self.billing.model_fields_set:
+            raise ValueError(
+                "BILLING_PROVIDER must be set explicitly in production: "
+                "none for self-host, paddle for the cloud"
+            )
+
+        # Sandbox checkouts take Paddle's test card; the webhook would grant real Pro.
+        if (
+            self.env == "production"
+            and self.billing.provider == "paddle"
+            and self.billing.paddle_env != "production"
+        ):
+            raise ValueError("BILLING_PADDLE_ENV must be production in production")
 
         return self
 

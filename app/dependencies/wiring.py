@@ -3,7 +3,7 @@ Service and repository wiring — the composition root.
 
 Called once during app startup to build all repositories, infrastructure,
 and services as singletons on ``app.state``.  This keeps the lifespan
-function in factory.py focused on infrastructure lifecycle (connect/disconnect)
+function in app.py focused on infrastructure lifecycle (connect/disconnect)
 while this module handles the object graph.
 """
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from app.config import AppSettings
+from app.infrastructure.cache.entitlement_cache import EntitlementCache
 from app.infrastructure.cache.feature_flag_cache import FeatureFlagCache
 from app.infrastructure.cache.meta_fetch_cache import MetaFetchCache
 from app.infrastructure.cache.onboarding_cache import OnboardingCache
@@ -25,7 +26,7 @@ from app.infrastructure.http_client import HttpClient
 from app.infrastructure.logging import get_logger
 from app.infrastructure.ops_notify import DiscordOpsNotifier
 from app.infrastructure.posthog_erasure import HttpPostHogEraser
-from app.infrastructure.storage.r2 import R2StorageClient
+from app.infrastructure.storage.r2 import R2StorageClient, is_r2_dev_url
 from app.infrastructure.web_risk import (
     DISPLAY_THREAT_TYPES,
     ENFORCEMENT_THREAT_TYPES,
@@ -33,10 +34,16 @@ from app.infrastructure.web_risk import (
 )
 from app.repositories.api_key_repository import ApiKeyRepository
 from app.repositories.app_grant_repository import AppGrantRepository
+from app.repositories.billing_event_repository import BillingEventRepository
 from app.repositories.blocked_domain_repository import BlockedDomainRepository
+from app.repositories.blocked_image_hash_repository import BlockedImageHashRepository
 from app.repositories.blocked_url_repository import BlockedUrlRepository
 from app.repositories.click_repository import ClickRepository
 from app.repositories.custom_domain_repository import CustomDomainRepository
+from app.repositories.entitlement_event_repository import EntitlementEventRepository
+from app.repositories.entitlement_override_repository import (
+    EntitlementOverrideRepository,
+)
 from app.repositories.feature_flag_repository import FeatureFlagRepository
 from app.repositories.feed_domain_repository import FeedDomainRepository
 from app.repositories.legacy.emoji_url_repository import EmojiUrlRepository
@@ -47,6 +54,7 @@ from app.repositories.report_repository import (
     ReportSubmissionRepository,
 )
 from app.repositories.scheduled_task_repository import ScheduledTaskRepository
+from app.repositories.subscription_repository import SubscriptionRepository
 from app.repositories.tag_repository import TagRepository
 from app.repositories.token_repository import TokenRepository
 from app.repositories.url_repository import UrlRepository
@@ -71,14 +79,26 @@ from app.services.auth.device import DeviceAuthService
 from app.services.auth.otp import OtpService
 from app.services.auth.password import PasswordService
 from app.services.auth.verification import EmailVerificationService
+from app.services.billing import (
+    BillingProvider,
+    BillingService,
+    NullBillingProvider,
+    PaddleProvider,
+)
 from app.services.bulk_url_service import BulkUrlService
 from app.services.cf_saas_backend import CfSaasBackend
 from app.services.click import ClickService, LegacyClickHandler, V2ClickHandler
+from app.services.click.history import ClickHistoryService
+from app.services.click.live import LiveClickConsumer, LiveFanoutClickSink
+from app.services.click.live_stream import LiveClickStream
 from app.services.click.sinks import InlineSink, RedisStreamSink
 from app.services.contact_service import ContactService
 from app.services.custom_domain_service import CustomDomainService
 from app.services.domain_intel_service import DomainIntelService
 from app.services.edge_cache.og_writethrough import OgEdgeWritethrough
+from app.services.entitlements import EntitlementService
+from app.services.entitlements.lifecycle import LifecycleService, lifecycle_tasks
+from app.services.entitlements.over_limit import OverLimitService
 from app.services.events.sinks import (
     InlineDomainEventSink,
     NullDomainEventSink,
@@ -87,6 +107,7 @@ from app.services.events.sinks import (
 from app.services.export.formatters import default_formatters
 from app.services.export.service import ExportService
 from app.services.feature_flag_service import FeatureFlagService
+from app.services.features.catalog import validate_override
 from app.services.meta_tags.sinks import NullMetaImageSink, RedisStreamMetaImageSink
 from app.services.mock_dcv_backend import MockDcvBackend
 from app.services.oauth_service import OAuthService
@@ -95,6 +116,7 @@ from app.services.profile_picture_service import ProfilePictureService
 from app.services.public_link_resolver import PublicLinkResolver
 from app.services.public_preview_service import PublicPreviewService
 from app.services.public_stats_service import PublicStatsService
+from app.services.qr_logo_service import QrLogoService
 from app.services.report_intake_service import ReportIntakeService
 from app.services.safety import (
     CARRIER_FEEDS,
@@ -212,6 +234,7 @@ def build_r2_storage(settings: AppSettings, http_client) -> R2StorageClient | No
             public_base_url=r2.public_base_url,
             endpoint_url=r2.endpoint_url,
             request_timeout_seconds=r2.request_timeout_seconds,
+            warm_on_put=r2.warm_on_put,
         )
     except ValueError as exc:
         log.warning(
@@ -255,6 +278,122 @@ def build_posthog_eraser(settings: AppSettings, http_client) -> PostHogEraser:
         api_key=ph.api_key,
         project_id=ph.project_id,
         host=ph.host,
+    )
+
+
+def build_entitlement_store(
+    db, redis_client
+) -> tuple[
+    EntitlementCache,
+    EntitlementEventRepository,
+    SubscriptionRepository,
+    EntitlementOverrideRepository,
+]:
+    """The three entitlement repositories sharing one cache, so every write
+    to subscriptions or overrides invalidates the same ``ent:{id}`` key."""
+    cache = EntitlementCache(redis_client)
+    events = EntitlementEventRepository(db["entitlement_events"])
+    subscriptions = SubscriptionRepository(db["subscriptions"], events, cache)
+    overrides = EntitlementOverrideRepository(
+        db["entitlement_overrides"], events, cache, check=validate_override
+    )
+    return cache, events, subscriptions, overrides
+
+
+def build_entitlement_service(
+    db, settings: AppSettings, redis_client, *, store=None
+) -> EntitlementService:
+    cache, events, subscriptions, overrides = store or build_entitlement_store(
+        db, redis_client
+    )
+    domain_repo = CustomDomainRepository(db["custom_domains"])
+    endpoint_repo = WebhookEndpointRepository(db["webhook-endpoints"])
+    key_repo = ApiKeyRepository(db["api-keys"])
+    reconciler = OverLimitService(
+        endpoints=endpoint_repo,
+        domains=domain_repo,
+        keys=key_repo,
+        tenant_resolver=CachedMongoTenantResolver(
+            repo=domain_repo,
+            redis_client=redis_client,
+            system_default_domain=settings.system_default_domain,
+        ),
+        webhook_owner_cache=OwnerSubscriptionCache(
+            redis_client, ttl_seconds=settings.webhooks.matcher_cache_ttl_seconds
+        ),
+    )
+    return EntitlementService(
+        subscriptions,
+        overrides,
+        events,
+        cache,
+        selfhost=settings.billing.selfhost,
+        usage={
+            "custom_domains_max": domain_repo.count_by_owner,
+            "webhook_endpoints_max": endpoint_repo.count_by_user,
+            "api_keys_max": key_repo.count_by_user,
+        },
+        over_limit=reconciler,
+    )
+
+
+def build_billing_provider(settings: AppSettings, http_client) -> BillingProvider:
+    billing = settings.billing
+    if billing.provider == "paddle":
+        return PaddleProvider(
+            http_client,
+            api_key=billing.paddle_api_key,
+            webhook_secret=billing.paddle_webhook_secret,
+            env=billing.paddle_env,
+        )
+    return NullBillingProvider()
+
+
+def build_billing_service(
+    db,
+    settings: AppSettings,
+    redis_client,
+    *,
+    http_client,
+    entitlements: EntitlementService,
+    subscriptions: SubscriptionRepository,
+    users: UserRepository | None = None,
+) -> BillingService:
+    return BillingService(
+        build_billing_provider(settings, http_client),
+        entitlements,
+        subscriptions,
+        BillingEventRepository(db["billing_events"]),
+        redis_client,
+        settings.billing,
+        app_url=settings.app_url,
+        users=users,
+    )
+
+
+def build_lifecycle_service(
+    db,
+    settings: AppSettings,
+    *,
+    store,
+    entitlements: EntitlementService,
+    provider: BillingProvider,
+    mailer,
+) -> LifecycleService:
+    """``store`` is the caller's entitlement store tuple. An unconfigured
+    mailer becomes None so the job never retries a send it cannot make."""
+    _, events, subscriptions, overrides = store
+    return LifecycleService(
+        entitlements,
+        subscriptions,
+        overrides,
+        events,
+        UserRepository(db["users"]),
+        CustomDomainRepository(db["custom_domains"]),
+        FeatureFlagRepository(db["feature_flags"]),
+        mailer if settings.email.zepto_api_token else None,
+        app_url=settings.app_url,
+        provider=provider,
     )
 
 
@@ -355,6 +494,15 @@ def build_account_erasure_service(
         redis_client=redis_client,
         url_service=url_service,
     )
+    _, ent_events, subscription_repo, override_repo = build_entitlement_store(
+        db, redis_client
+    )
+
+    billing_provider = (
+        build_billing_provider(settings, http_client)
+        if settings.billing.provider == "paddle"
+        else None
+    )
 
     return AccountErasureService(
         user_repo=user_repo,
@@ -372,6 +520,10 @@ def build_account_erasure_service(
         report_repo=ReportRepository(db["reports"]),
         report_submission_repo=ReportSubmissionRepository(db["report_submissions"]),
         feature_flag_repo=FeatureFlagRepository(db["feature_flags"]),
+        subscription_repo=subscription_repo,
+        override_repo=override_repo,
+        entitlement_event_repo=ent_events,
+        billing_provider=billing_provider,
         r2_storage=r2_storage,
         posthog=build_posthog_eraser(settings, http_client),
         mailer=build_erasure_mailer(settings, http_client),
@@ -401,8 +553,23 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     api_key_repo = ApiKeyRepository(db["api-keys"])
     page_layout_repo = PageLayoutRepository(db["page-layouts"])
     blocked_url_repo = BlockedUrlRepository(db["blocked-urls"])
+    blocked_image_hash_repo = BlockedImageHashRepository(db["blocked_image_hashes"])
     app_grant_repo = AppGrantRepository(db["app-grants"])
     feature_flag_repo = FeatureFlagRepository(db["feature_flags"])
+    ent_store = build_entitlement_store(db, redis_client)
+    _, ent_events, subscription_repo, override_repo = ent_store
+    app.state.entitlement_service = build_entitlement_service(
+        db, settings, redis_client, store=ent_store
+    )
+    app.state.billing_service = build_billing_service(
+        db,
+        settings,
+        redis_client,
+        http_client=http_client,
+        entitlements=app.state.entitlement_service,
+        subscriptions=subscription_repo,
+        users=user_repo,
+    )
 
     # ── Infrastructure ───────────────────────────────────────────────────
     url_cache = UrlCache(redis_client, ttl_seconds=settings.redis.redis_ttl_seconds)
@@ -450,6 +617,12 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     r2_storage = build_r2_storage(settings, http_client)
     if r2_storage is not None:
         log.info("r2_storage_enabled", bucket=r2.bucket)
+        if is_r2_dev_url(r2.public_base_url):
+            log.warning(
+                "r2_public_url_uses_r2_dev",
+                public_base_url=r2.public_base_url,
+                detail="Cloudflare CSAM Scanning Tool requires a proxied custom domain, not *.r2.dev",
+            )
     elif not r2.enabled and any(
         (
             r2.account_id,
@@ -482,7 +655,7 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     # queue Redis present → stream sink (the click worker consumes),
     # absent → inline dispatch at emit time. The delivery executor is
     # Mongo-only and runs embedded in this process when the runtime
-    # resolves to "embedded" (see factory.py lifespan).
+    # resolves to "embedded" (see app.py lifespan).
     wh_settings = settings.webhooks
     queue_redis_for_webhooks = getattr(app.state, "queue_redis", None)
     webhook_event_repo = WebhookEventRepository(db["webhook-events"])
@@ -526,7 +699,7 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         log.info("webhooks_inline_sink_enabled")
     # Embedded runtime: the executor lives in this process when webhooks
     # are on and either explicitly requested or (auto) no worker consumes —
-    # i.e. the inline rung. factory.py starts/cancels the task.
+    # i.e. the inline rung. app.py starts/cancels the task.
     app.state.webhook_executor = webhook_executor
     app.state.webhook_executor_embedded = wh_settings.enabled and (
         wh_settings.runtime == "embedded"
@@ -539,7 +712,6 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         webhook_executor,
         webhook_owner_cache,
         master_secret=settings.secret_key,
-        max_endpoints=wh_settings.max_endpoints,
     )
 
     # ── Safety pipeline ──────────────────────────────────────────────
@@ -702,6 +874,8 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         events=app.state.domain_event_sink,
         user_repo=user_repo,
         tag_service=app.state.tag_service,
+        entitlements=app.state.entitlement_service,
+        blocked_image_hashes=blocked_image_hash_repo,
     )
     app.state.bulk_url_service = BulkUrlService(
         url_repo,
@@ -716,7 +890,6 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     app.state.stats_service = StatsService(
         click_repo,
         url_repo,
-        max_date_range_days=settings.max_date_range_days,
         tag_service=app.state.tag_service,
     )
     # One resolver serves BOTH public read-only surfaces (preview + stats)
@@ -728,7 +901,15 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         emoji_repo,
         system_default_domain=settings.system_default_domain,
     )
-    app.state.public_preview_service = PublicPreviewService(public_link_resolver)
+    app.state.feature_flag_service = FeatureFlagService(
+        feature_flag_repo, feature_flag_cache
+    )
+
+    app.state.public_preview_service = PublicPreviewService(
+        public_link_resolver,
+        app.state.entitlement_service,
+        app.state.feature_flag_service,
+    )
     app.state.url_expand_service = UrlExpandService(
         blocked_url_repo,
         MetaFetchCache(redis_client, prefix="url_expand"),
@@ -746,7 +927,8 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     app.state.public_stats_service = PublicStatsService(
         public_link_resolver,
         app.state.stats_service,
-        max_date_range_days=settings.max_date_range_days,
+        app.state.entitlement_service,
+        app.state.feature_flag_service,
     )
     # Report intake shares the resolver (existence checks answer from the
     # same generation the redirect serves) and the ops notifier + captcha
@@ -770,10 +952,11 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     )
     app.state.api_key_service = ApiKeyService(
         api_key_repo,
-        max_active_keys=settings.max_active_api_keys,
     )
     app.state.page_layout_service = PageLayoutService(page_layout_repo)
-    token_factory = TokenFactory(settings.jwt)
+    token_factory = TokenFactory(
+        settings.jwt, plan_of=app.state.entitlement_service.plan_hint_for
+    )
     otp_service = OtpService(token_repo)
 
     app.state.user_repo = user_repo
@@ -829,6 +1012,14 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         r2_storage=r2_storage,
         upload_max_bytes=r2.upload_max_bytes,
         key_secret=settings.secret_key,
+        blocked_image_hashes=blocked_image_hash_repo,
+    )
+    app.state.qr_logo_service = QrLogoService(
+        user_repo,
+        r2_storage=r2_storage,
+        upload_max_bytes=r2.upload_max_bytes,
+        key_secret=settings.secret_key,
+        blocked_image_hashes=blocked_image_hash_repo,
     )
     app.state.contact_service = ContactService(
         ops_notifier,
@@ -876,8 +1067,11 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
 
     app.state.app_grant_repo = app_grant_repo
 
-    app.state.feature_flag_service = FeatureFlagService(
-        feature_flag_repo, feature_flag_cache
+    # ── Live click feed + history (Pro) ──────────────────────────────
+    app.state.click_history_service = ClickHistoryService(click_repo)
+    live_redis = getattr(app.state, "live_redis", None)
+    app.state.live_click_stream = (
+        LiveClickStream(live_redis) if live_redis is not None else None
     )
 
     # Whenever clicks are tracked inline, link.clicked webhooks must fan
@@ -892,6 +1086,18 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
             webhook_dispatcher,
             app.state.geoip,
             settings.system_default_domain,
+        )
+
+    # Mirror WebhookFanoutClickSink so inline click tracking also feeds
+    # live SSE viewers when REDIS_URI is configured without a click worker.
+    if (
+        redis_client is not None
+        and app.state.live_click_stream is not None
+        and not isinstance(app.state.click_sink, RedisStreamSink)
+    ):
+        app.state.click_sink = LiveFanoutClickSink(
+            app.state.click_sink,
+            LiveClickConsumer(redis_client, app.state.geoip),
         )
 
     # ── Custom-domains feature ───────────────────────────────────────
@@ -1012,6 +1218,14 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         report_repo=report_repo,
         report_submission_repo=report_submission_repo,
         feature_flag_repo=feature_flag_repo,
+        subscription_repo=subscription_repo,
+        override_repo=override_repo,
+        entitlement_event_repo=ent_events,
+        billing_provider=(
+            build_billing_provider(settings, http_client)
+            if settings.billing.provider == "paddle"
+            else None
+        ),
         r2_storage=r2_storage,
         posthog=build_posthog_eraser(settings, http_client),
         mailer=erasure_mailer,
@@ -1025,7 +1239,7 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     # Mongo-lease runner (see services/scheduler). Same runtime rule as
     # the webhook executor: embedded in this process when explicitly
     # requested or (auto) when no worker exists in the deploy — queue
-    # Redis presence is the worker proxy. factory.py starts/cancels the task.
+    # Redis presence is the worker proxy. app.py starts/cancels the task.
     # Feature tasks are constructed here with their deps closed over; the
     # click worker registers its own instances (workers/click_worker.py)
     # so the task exists in whichever process hosts the runner.
@@ -1048,6 +1262,16 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
                 ),
             ),
             erasure_sweep_task(account_erasure_service),
+            *lifecycle_tasks(
+                build_lifecycle_service(
+                    db,
+                    settings,
+                    store=ent_store,
+                    entitlements=app.state.entitlement_service,
+                    provider=build_billing_provider(settings, http_client),
+                    mailer=app.state.email_provider,
+                )
+            ),
         ]
     )
     app.state.task_scheduler = TaskScheduler(

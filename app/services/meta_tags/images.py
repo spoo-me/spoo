@@ -13,7 +13,6 @@ profile-picture uploads so both surfaces enforce the same posture.
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
@@ -21,7 +20,9 @@ from typing import TYPE_CHECKING
 from app.errors import ValidationError
 from app.infrastructure.logging import get_logger
 from app.services.image_ingest import (
+    ImageHashBlocklist,
     decode_image_data_uri,
+    reject_if_image_blocked,
     resolve_owner_prefix,
     split_image_data_uri,
 )
@@ -51,6 +52,7 @@ async def ingest_meta_image(
     max_bytes: int,
     key_secret: str = "",
     user_repo: UserRepository | None = None,
+    blocked_image_hashes: ImageHashBlocklist | None = None,
 ) -> IngestedImage:
     """Resolve a client-supplied image value to a stored https URL.
 
@@ -83,8 +85,13 @@ async def ingest_meta_image(
     # Content-addressed + owner-scoped: idempotent re-uploads dedupe, and
     # abuse takedowns can prefix-sweep og/{prefix}/. Old objects are not
     # deleted on replace (orphan GC is future work; orphans are pennies).
+    digest = await reject_if_image_blocked(
+        decoded.data,
+        blocklist=blocked_image_hashes,
+        field="meta_tags.image",
+        owner_id=owner_id,
+    )
     prefix = await resolve_owner_prefix(owner_id, key_secret, user_repo)
-    digest = hashlib.sha256(decoded.data).hexdigest()
     key = f"og/{prefix}/{digest}.{EXT[decoded.info.format]}"
     url = await storage.put_object(key, decoded.data, content_type=decoded.content_type)
     log.info(

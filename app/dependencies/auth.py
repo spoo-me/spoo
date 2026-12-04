@@ -64,10 +64,11 @@ class CurrentUser:
     # access tokens minted before the claim existed; those users match by
     # user_id only until their next token refresh.
     email: str | None = field(default=None)
-    # UserDoc.plan value (e.g. "FREE") — consumed by FeatureFlagService's
-    # TIER rollout via getattr(user, "tier"). Populated from the DB on the
-    # API-key path and from the (future) "plan" claim on the JWT path.
-    tier: str | None = field(default=None)
+    # The JWT "plan" claim: a hint for the fail mode only, never authority.
+    # None on the API-key path; the resolver reads the owner's plan by id.
+    plan_claim: str | None = field(default=None)
+    # UNIX epoch seconds from the JWT "exp" claim; None on the API-key path.
+    token_exp: float | None = field(default=None)
 
 
 async def get_current_user(
@@ -116,6 +117,16 @@ async def get_current_user(
                 log.warning(
                     "api_key_auth_failed",
                     reason="revoked",
+                    key_prefix=key.token_prefix,
+                    key_id=str(key.id),
+                    user_id=str(key.user_id),
+                )
+                return None
+
+            if key.paused_by_limit:
+                log.warning(
+                    "api_key_auth_failed",
+                    reason="paused_by_limit",
                     key_prefix=key.token_prefix,
                     key_id=str(key.id),
                     user_id=str(key.user_id),
@@ -189,7 +200,6 @@ async def get_current_user(
                 # The owning UserDoc is already fetched above for
                 # email_verified — no extra DB hit to carry the email.
                 email=user.email.lower() if user and user.email else None,
-                tier=user.plan.value if user and user.plan else None,
             )
 
     # ── JWT path ──────────────────────────────────────────────────────────────
@@ -241,14 +251,15 @@ async def get_current_user(
         if claims.get("app_id") is not None:
             auth_ctx["app_id"] = claims["app_id"]
         request.state.auth_ctx = auth_ctx
+        raw_exp = claims.get("exp")
+        token_exp = float(raw_exp) if isinstance(raw_exp, (int, float)) else None
         return CurrentUser(
             user_id=user_id,
             email_verified=email_verified,
             amr=amr,
             email=email,
-            # Not issued yet — the paid-plans launch adds the claim; TIER
-            # flag rollouts become a pure data change at that point.
-            tier=claims.get("plan"),
+            plan_claim=claims.get("plan"),
+            token_exp=token_exp,
             scopes=scopes,
             app_id=claims.get("app_id"),
         )

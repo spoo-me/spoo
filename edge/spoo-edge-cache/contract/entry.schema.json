@@ -9,6 +9,10 @@
       "type": "integer",
       "enum": [301, 302]
     },
+    "track": {
+      "description": "True when the link owner's plan records edge-served clicks: the Worker queues one click message per redirect it serves. Absent or false records nothing.",
+      "type": "boolean"
+    },
     "og_html": {
       "description": "Prerendered meta_preview.html served (200, text/html) to link-preview crawlers. Final HTML string, no template syntax.",
       "type": "string",
@@ -30,6 +34,7 @@
           "format": "uri"
         },
         "status": { "$ref": "#/$defs/status" },
+        "track": { "$ref": "#/$defs/track" },
         "og_html": { "$ref": "#/$defs/og_html" }
       }
     },
@@ -53,6 +58,7 @@
           "propertyNames": { "pattern": "^[A-Z]{2}$" },
           "additionalProperties": { "type": "string", "format": "uri" }
         },
+        "track": { "$ref": "#/$defs/track" },
         "og_html": { "$ref": "#/$defs/og_html" }
       }
     },

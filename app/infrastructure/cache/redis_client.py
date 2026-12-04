@@ -60,3 +60,20 @@ async def create_redis_client(
         with contextlib.suppress(Exception):
             await client.aclose()
     return None
+
+
+def create_blocking_redis_client(
+    redis_uri: str, *, read_timeout: float, max_connections: int = 200
+) -> aioredis.Redis:
+    """A client for XREAD BLOCK: the shared client's 5s socket timeout would
+    abort a long block, so the read timeout has to exceed the block time."""
+    return aioredis.from_url(
+        redis_uri,
+        encoding="utf-8",
+        decode_responses=True,
+        max_connections=max_connections,
+        socket_keepalive=True,
+        health_check_interval=30,
+        socket_connect_timeout=5,
+        socket_timeout=read_timeout,
+    )

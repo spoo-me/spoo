@@ -20,6 +20,27 @@ interface EdgeCacheEntry {
   /** geo_redirect only: ISO alpha-2 country code → destination override. */
   rules?: Record<string, string>;
   og_html?: string;
+  /** Owner's plan records edge-served clicks; absent/false = record nothing. */
+  track?: boolean;
+}
+
+/** One edge-served redirect, queued for origin. Shape pinned by
+ * services/edge_cache/clicks.py (EdgeClickPayload). */
+export interface EdgeClickMessage {
+  host: string;
+  code: string;
+  ts: number;
+  ray: string;
+  ip: string;
+  ua: string;
+  referer: string | null;
+  country: string | null;
+  city: string | null;
+  resolved_country: string | null;
+  geo_matched: boolean;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
 }
 
 /** Path prefixes that are never short codes — skip KV entirely. */
@@ -184,12 +205,21 @@ export default {
 
       // Same CF geodata origin reads from CF-IPCountry, so an edge-served
       // geo decision can never disagree with an origin-served one.
-      const country = isGeo
-        ? (request.cf?.country ?? "").toString().toUpperCase()
+      const rawCountry = request.cf?.country
+        ? String(request.cf.country).toUpperCase()
         : null;
+      const country = isGeo ? rawCountry : null;
       const override =
         isGeo && country !== null ? entry.rules?.[country] : undefined;
       const location = typeof override === "string" ? override : entry.url;
+
+      // HEAD is never a click at origin either.
+      if (entry.track === true && request.method === "GET") {
+        queueClick(env, ctx, request, key, {
+          resolved_country: country,
+          geo_matched: isGeo && override !== undefined,
+        });
+      }
 
       console.log(
         JSON.stringify({
@@ -226,7 +256,129 @@ export default {
       return passthrough(request, env);
     }
   },
-} satisfies ExportedHandler<Env>;
+
+  async queue(batch, env): Promise<void> {
+    await deliverClicks(batch, env);
+  },
+} satisfies ExportedHandler<Env, EdgeClickMessage>;
+
+/**
+ * Queue one click message without ever touching the redirect: the send is
+ * detached via waitUntil and every failure path is a log line.
+ */
+function queueClick(
+  env: Env,
+  ctx: ExecutionContext,
+  request: Request,
+  key: string,
+  geo: Pick<EdgeClickMessage, "resolved_country" | "geo_matched">,
+): void {
+  try {
+    const ray = request.headers.get("cf-ray");
+    if (!ray) return;
+    // key is cache:{host}:{code}; a host never contains ":".
+    const rest = key.slice("cache:".length);
+    const split = rest.indexOf(":");
+    const params = new URL(request.url).searchParams;
+    const cf = request.cf as { country?: string; city?: string } | undefined;
+    const message: EdgeClickMessage = {
+      host: rest.slice(0, split),
+      code: rest.slice(split + 1),
+      ts: Date.now(),
+      ray,
+      ip: request.headers.get("cf-connecting-ip") ?? "",
+      ua: (request.headers.get("user-agent") ?? "").slice(0, 1024),
+      referer: request.headers.get("referer")?.slice(0, 2048) ?? null,
+      country: cf?.country ?? null,
+      city: cf?.city?.slice(0, 128) ?? null,
+      utm_source: params.get("utm_source")?.slice(0, 512) ?? null,
+      utm_medium: params.get("utm_medium")?.slice(0, 512) ?? null,
+      utm_campaign: params.get("utm_campaign")?.slice(0, 512) ?? null,
+      ...geo,
+    };
+    ctx.waitUntil(
+      env.CLICKS.send(message).catch((err: unknown) => logClickError("send", err)),
+    );
+  } catch (err) {
+    logClickError("send", err);
+  }
+}
+
+function logClickError(stage: string, err: unknown): void {
+  console.error(
+    JSON.stringify({ event: "edge_click_error", stage, error: String(err) }),
+  );
+}
+
+async function sign(secret: string, payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(payload),
+  );
+  return [...new Uint8Array(mac)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function retryDelaySeconds(batch: MessageBatch<EdgeClickMessage>): number {
+  const attempts = Math.max(1, ...batch.messages.map((m) => m.attempts ?? 1));
+  return Math.min(30 * 2 ** (attempts - 1), 600);
+}
+
+/**
+ * Queue consumer: one signed POST per batch. 2xx acks. Everything that can
+ * be fixed by config or a deploy (5xx, network errors, 401/403/404) retries
+ * with exponential backoff and then dead-letters so clicks survive outages.
+ * Only 400/413/422 ack and drop: the body itself is bad and a resend cannot succeed.
+ */
+async function deliverClicks(
+  batch: MessageBatch<EdgeClickMessage>,
+  env: Env,
+): Promise<void> {
+  if (!env.EDGE_CLICKS_SECRET) {
+    logClickError("config", "EDGE_CLICKS_SECRET is not set");
+    batch.retryAll({ delaySeconds: retryDelaySeconds(batch) });
+    return;
+  }
+  try {
+    const body = JSON.stringify({
+      clicks: batch.messages.map((m) => m.body),
+    });
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const signature = await sign(env.EDGE_CLICKS_SECRET, `${timestamp}.${body}`);
+    const origin = env.ORIGIN_OVERRIDE || env.ORIGIN;
+    const response = await fetch(`${origin}/internal/v1/edge-clicks`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Spoo-Edge-Timestamp": timestamp,
+        "X-Spoo-Edge-Signature": signature,
+        "X-Spoo-Edge-Key-Id": env.EDGE_CLICKS_KEY_ID,
+      },
+      body,
+    });
+    if (response.ok) {
+      batch.ackAll();
+    } else if ([400, 413, 422].includes(response.status)) {
+      logClickError("rejected", `origin ${response.status}`);
+      batch.ackAll();
+    } else {
+      logClickError("deliver", `origin ${response.status}`);
+      batch.retryAll({ delaySeconds: retryDelaySeconds(batch) });
+    }
+  } catch (err) {
+    logClickError("deliver", err);
+    batch.retryAll({ delaySeconds: retryDelaySeconds(batch) });
+  }
+}
 
 /**
  * Continue to origin. ORIGIN_OVERRIDE exists only in local dev

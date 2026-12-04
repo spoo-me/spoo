@@ -32,6 +32,8 @@ from app.services.edge_cache.contract import (
     cache_key,
 )
 from app.services.edge_cache.render import render_meta_preview
+from app.services.edge_cache.tracking import owner_tracks_edge_clicks
+from app.services.entitlements.service import EntitlementService
 
 log = get_logger(__name__)
 
@@ -83,6 +85,7 @@ class PromoteToEdgeCacheAction:
         ttl_seconds: int,
         ttl_jitter_ratio: float,
         rng: random.Random | None = None,
+        entitlements: EntitlementService | None = None,
     ) -> None:
         self._url_cache = url_cache
         self._kv = kv
@@ -90,6 +93,7 @@ class PromoteToEdgeCacheAction:
         self._ttl_seconds = ttl_seconds
         self._ttl_jitter_ratio = ttl_jitter_ratio
         self._rng = rng if rng is not None else random.Random()
+        self._entitlements = entitlements
         self._inflight: set[asyncio.Task] = set()
 
     async def on_hot(self, hot: HotUrl) -> None:
@@ -117,13 +121,20 @@ class PromoteToEdgeCacheAction:
         # and the redirect (geo-aware or plain) to everyone else from the
         # same entry.
         og_html = render_meta_preview(url) if url.meta_title is not None else None
+        track = (
+            True
+            if await owner_tracks_edge_clicks(
+                self._entitlements, url.owner_id, if_degraded=False
+            )
+            else None
+        )
         entry: EdgeCacheEntry | EdgeCacheGeoEntry
         if url.geo_rules:
             entry = EdgeCacheGeoEntry(
-                url=url.long_url, rules=url.geo_rules, og_html=og_html
+                url=url.long_url, rules=url.geo_rules, og_html=og_html, track=track
             )
         else:
-            entry = EdgeCacheEntry(url=url.long_url, og_html=og_html)
+            entry = EdgeCacheEntry(url=url.long_url, og_html=og_html, track=track)
         ttl = self._jittered_ttl()
         ok = await self._kv.put(
             cache_key(hot.domain, hot.short_code),
@@ -138,6 +149,7 @@ class PromoteToEdgeCacheAction:
                 ttl_seconds=ttl,
                 hot_count=hot.count,
                 entry_type=entry.type,
+                track=bool(entry.track),
             )
         else:
             # kv client already logged the specifics; this line carries

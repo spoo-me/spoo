@@ -56,6 +56,8 @@ from app.schemas.dto.requests.url import (
 )
 from app.services.edge_cache.contract import cache_key
 from app.services.edge_cache.og_writethrough import OgEdgeWritethrough
+from app.services.entitlements.lapse import apply_lapse_policies
+from app.services.entitlements.service import EntitlementService
 from app.services.events.contract import DomainEvent
 from app.services.events.protocol import DomainEventSink
 from app.services.events.sinks import NullDomainEventSink
@@ -111,6 +113,8 @@ from app.shared.validators import (
     validate_alias,
     validate_blocked_url,
 )
+
+_ANONYMOUS_OWNER = str(ANONYMOUS_OWNER_ID)
 
 log = get_logger(__name__)
 
@@ -468,6 +472,16 @@ async def _handle_meta_tags(
     ).model_dump()
 
 
+async def _handle_qr_style(
+    request: UpdateUrlRequest, existing: UrlV2Doc, ops: dict, service: UrlService
+) -> None:
+    if "qr_style" not in request.model_fields_set:
+        return
+    style = request.qr_style.to_model() if request.qr_style else None
+    if style != existing.qr_style:
+        ops["qr_style"] = style.model_dump() if style else None
+
+
 async def _handle_tag_ids(
     request: UpdateUrlRequest, existing: UrlV2Doc, ops: dict, service: UrlService
 ) -> None:
@@ -518,6 +532,7 @@ FIELD_HANDLERS: dict[str, Callable[..., Awaitable[None]]] = {
     # Must follow long_url — the handler validates against ops["long_url"]
     # when the destination changes in the same request.
     "meta_tags": _handle_meta_tags,
+    "qr_style": _handle_qr_style,
 }
 
 
@@ -579,7 +594,11 @@ class UrlService:
         events: DomainEventSink | None = None,
         user_repo: UserRepository | None = None,
         tag_service: TagService | None = None,
+        entitlements: EntitlementService | None = None,
+        blocked_image_hashes=None,
     ) -> None:
+        self._entitlements = entitlements
+        self._blocked_image_hashes = blocked_image_hashes
         self._url_repo = url_repo
         self._legacy_repo = legacy_repo
         self._emoji_repo = emoji_repo
@@ -662,6 +681,9 @@ class UrlService:
         # 1. Cache hit
         cached = await self._url_cache.get(short_code, scope)
         if cached is not None:
+            cached = await self._with_owner_policies(
+                cached, short_code, scope, from_cache=True
+            )
             schema = cached.schema_version
             # BLOCKED raises on every schema (v1/emoji carry the safety
             # flag); EXPIRED/INACTIVE only exist on v2.
@@ -700,6 +722,9 @@ class UrlService:
         if url_cache_data is None:
             log.info("url_resolve_not_found", short_code=short_code, domain=scope)
             raise NotFoundError("URL not found")
+        url_cache_data = await self._with_owner_policies(
+            url_cache_data, short_code, scope, from_cache=False
+        )
 
         # 3. Populate cache according to caching rules
         await self._populate_cache(short_code, url_cache_data, schema)
@@ -740,6 +765,45 @@ class UrlService:
         _raise_if_not_yet_live(url_cache_data, short_code, "db")
 
         return url_cache_data, schema
+
+    async def _with_owner_policies(
+        self,
+        data: UrlCacheData,
+        short_code: str,
+        scope: str,
+        *,
+        from_cache: bool,
+    ) -> UrlCacheData:
+        """Shape an owned v2 link by its owner's current entitlements.
+
+        A cache entry carries the owner version it was shaped under; on a
+        match it is served as-is (one Redis GET for the owner map). On a
+        mismatch the document is re-read, the lapse policies applied, and
+        the entry rewritten. When the resolver is degraded the entry is
+        served as-is: the last known behaviour beats a guess.
+        """
+        if (
+            self._entitlements is None
+            or data.schema_version != SchemaVersion.V2
+            or not data.owner_id
+            or data.owner_id == _ANONYMOUS_OWNER
+        ):
+            return data
+        resolved = await self._entitlements.resolve_for(ObjectId(data.owner_id))
+        if resolved.degraded:
+            log.warning("entitlements_degraded", path="redirect", short_code=short_code)
+            return data
+        if from_cache:
+            if data.owner_ent_version == resolved.version:
+                return data
+            doc = await self._url_repo.find_by_alias(short_code, scope)
+            if doc is None:
+                return data
+            data = UrlCacheData.from_v2_doc(doc)
+        shaped = apply_lapse_policies(data, resolved)
+        if from_cache:
+            await self._url_cache.set(short_code, shaped)
+        return shaped
 
     async def _raise_if_time_expired(
         self, data: UrlCacheData, schema: SchemaVersion, short_code: str, source: str
@@ -901,6 +965,7 @@ class UrlService:
             max_bytes=self._meta_image_max_bytes,
             key_secret=self._meta_key_secret,
             user_repo=self._user_repo,
+            blocked_image_hashes=self._blocked_image_hashes,
         )
         if ingested.r2_hosted:
             return meta.model_copy(update={"image": ingested.url}), ingested.image_meta
@@ -1112,6 +1177,7 @@ class UrlService:
             private_stats=private_stats,
             total_clicks=0,
             last_click=None,
+            qr_style=request.qr_style.to_model() if request.qr_style else None,
             meta_tags=(
                 LinkMetaTags(
                     title=meta_req.title,

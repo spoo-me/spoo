@@ -59,6 +59,7 @@ def test_factory_get_available_strategies():
         "utm_medium",
         "utm_campaign",
         "variant",
+        "trigger",
     }
 
 

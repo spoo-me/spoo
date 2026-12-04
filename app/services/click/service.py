@@ -15,6 +15,7 @@ from datetime import datetime
 
 from app.infrastructure.cache.url_cache import UrlCacheData
 from app.services.click.protocol import ClickContext, ClickHandler
+from app.shared.datetime_utils import as_aware_utc
 
 
 class ClickService:
@@ -44,6 +45,9 @@ class ClickService:
         utm_medium: str | None = None,
         utm_campaign: str | None = None,
         variant_index: int | None = None,
+        click_id: str | None = None,
+        destination: str | None = None,
+        trigger: str = "link",
     ) -> None:
         """
         Dispatch click tracking to the appropriate handler.
@@ -63,12 +67,15 @@ class ClickService:
             redirect_ms=redirect_ms,
             user_agent=user_agent,
             referrer=referrer,
-            clicked_at=clicked_at,
+            clicked_at=as_aware_utc(clicked_at),
             is_emoji=is_emoji,
             cf_city=cf_city,
             utm_source=utm_source,
             utm_medium=utm_medium,
             utm_campaign=utm_campaign,
             variant_index=variant_index,
+            click_id=click_id,
+            destination=destination,
+            trigger=trigger,
         )
         await handler.handle(context)

@@ -2242,7 +2242,8 @@
               "enum": [
                 "created_at",
                 "last_click",
-                "total_clicks"
+                "total_clicks",
+                "qr_scans"
               ],
               "type": "string",
               "description": "Field to sort by",
@@ -3769,6 +3770,1793 @@
         }
       }
     },
+    "/api/v1/clicks/live": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "Stream Your Clicks Live",
+        "description": "Server-Sent Events. Each click on any of your links arrives as\n\n```\nid: <stream id>\nevent: click\ndata: <click row JSON>\n```\n\nNarrow the stream with `link`, `domain`, `short_code`, `country`, `city`,\n`browser`, `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign`, `variant` and `trigger` (`link` or `qr`). Filters combine with AND. For `domain`,\n`device`, `referrer`, `bot`, `utm_*` and `variant` an empty value matches\nclicks where that field is null (direct traffic, default domain, not a\nbot); an empty value on any other filter is `422`.\n\nA `: ping` comment follows every 15 seconds of quiet. Reconnect with the\n`Last-Event-ID` header to resume (the browser does this itself); the\nserver keeps about the last 500 clicks for a few minutes. Clicks made\nwhile no stream was open are not replayed, use `GET /clicks` for those.\n\nAt most 5 streams can be open per account, more answer `429`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.",
+        "operationId": "streamClicks",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A `text/event-stream` of `click` events.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clicks": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "List Your Recent Clicks",
+        "description": "Your clicks across every link, newest first. Pass `next_cursor` back\nas `before` for the next older page; it is `null` on the last page.\n\nRows carry the same fields as the live stream and never the visitor's IP.\nFilter with `link`, `domain`, `short_code`, `country`, `city`, `browser`,\n`os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign`, `variant` and `trigger` (`link` or `qr`; AND-combined,\nexact match, 256 characters at most). For `domain`, `device`, `referrer`, `bot`, `utm_*` and `variant`\nan empty value matches clicks where that field is null; an empty value\non any other filter is `422`.\n\n`from` (inclusive) and `to` (exclusive) are ISO 8601 times, naive means\nUTC, and `from` must be before `to`. They combine with `before`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 60/min",
+        "operationId": "listClicks",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks at or after this time. ISO 8601, naive means UTC.",
+              "title": "From"
+            },
+            "description": "Only clicks at or after this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks before this time. ISO 8601, naive means UTC.",
+              "title": "To"
+            },
+            "description": "Only clicks before this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Rows per page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page.",
+              "title": "Before"
+            },
+            "description": "`next_cursor` from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClickHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clicks/histogram": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "Click Counts Over Time",
+        "description": "Click counts per time bucket across your links, for the timeline above\nthe click table. Takes the same filters as `GET /clicks`.\n\n`from` is required, `to` defaults to now, and the range is at most 31\ndays. `buckets` (10 to 240, default 60) is a target: the server uses the\nsmallest of 1s, 5s, 10s, 15s, 30s, 1m, 5m, 10m, 15m, 30m, 1h, 3h, 6h, 12h\nor 1d that gives at most that many buckets, aligned to UTC multiples of\nthe step. Every bucket in range is returned, empty ones as zeros. `bots`\ncounts the clicks that carry a bot name.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 60/min",
+        "operationId": "clickHistogram",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Start of the window, inclusive. ISO 8601, naive means UTC.",
+              "title": "From"
+            },
+            "description": "Start of the window, inclusive. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, exclusive. Defaults to now.",
+              "title": "To"
+            },
+            "description": "End of the window, exclusive. Defaults to now."
+          },
+          {
+            "name": "buckets",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 240,
+              "minimum": 10,
+              "description": "Target bucket count. The width is the smallest step that fits.",
+              "default": 60,
+              "title": "Buckets"
+            },
+            "description": "Target bucket count. The width is the smallest step that fits."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClickHistogramResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clicks/export": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "Export Your Clicks",
+        "description": "Download your clicks, newest first, as `format=csv` (default) or\n`format=json`. At most 50,000 rows; narrow the range with the same filters\nas `GET /clicks`, including `from` and `to`.\n\nColumns: `clicked_at`, `click_id`, `domain`, `short_code`, `url_id`,\n`country`, `city`, `browser`, `os`, `device`, `referrer`, `bot_name`,\n`utm_source`, `utm_medium`, `utm_campaign`, `variant_index`, `trigger`,\n`redirect_ms`. CSV leaves null cells empty and prefixes cells that start\nwith `=`, `+`, `-`, `@`, tab or carriage return with an apostrophe so\nspreadsheets do not run them as formulas. The visitor's IP is never\nincluded.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 10/min",
+        "operationId": "exportClicks",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How the click arrived: `link` or `qr`.",
+              "examples": [
+                "qr"
+              ],
+              "title": "Trigger"
+            },
+            "description": "How the click arrived: `link` or `qr`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks at or after this time. ISO 8601, naive means UTC.",
+              "title": "From"
+            },
+            "description": "Only clicks at or after this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks before this time. ISO 8601, naive means UTC.",
+              "title": "To"
+            },
+            "description": "Only clicks before this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "csv",
+                "json"
+              ],
+              "type": "string",
+              "description": "File format of the export.",
+              "default": "csv",
+              "title": "Format"
+            },
+            "description": "File format of the export."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A `text/csv` or `application/json` attachment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/urls/claim": {
       "post": {
         "tags": [
@@ -3985,7 +5773,7 @@
           "Statistics"
         ],
         "summary": "URL Statistics",
-        "description": "Get aggregated click statistics across all URLs you own.\n\nRetrieve click analytics with flexible grouping, filtering, and\ntime-range options.\n\n**Authentication**: Required.\n\n**API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n**Rate Limits**: 60/min, 5,000/day\n\n**Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `short_code`, `utm_source`, `utm_medium`,\n`utm_campaign`, `variant`\n\n**Metrics**: `clicks`, `unique_clicks`\n\n**Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `short_code`, `url_id`, `variant`, or the `utm_*` tags using\nquery params or a JSON `filters` object. Filters slice your own aggregate \u2014\n`url_id` values you do not own simply match nothing. For statistics on\na single link, prefer `GET /stats/links/{url_id}`.",
+        "description": "Get aggregated click statistics across all URLs you own.\n\nRetrieve click analytics with flexible grouping, filtering, and\ntime-range options.\n\n**Authentication**: Required.\n\n**API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n**Rate Limits**: 60/min, 5,000/day\n\n**Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `short_code`, `trigger`, `utm_source`,\n`utm_medium`, `utm_campaign`, `variant`. Note: `trigger` (`qr` vs `link`)\nis derived from the `?qr=1` query parameter and is self-reported.\n\n**Metrics**: `clicks`, `unique_clicks`\n\n**Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `short_code`, `trigger`, `url_id`, `variant`, or the `utm_*`\ntags using query params or a JSON `filters` object. Filters slice your own aggregate \u2014\n`url_id` values you do not own simply match nothing. For statistics on\na single link, prefer `GET /stats/links/{url_id}`.",
         "operationId": "getStats",
         "parameters": [
           {
@@ -4509,7 +6297,7 @@
           "Statistics"
         ],
         "summary": "Link Statistics",
-        "description": "Get click statistics for a single URL you own.\n\nThe same aggregated analytics as `GET /stats`, pre-scoped to one link \u2014\nthe response additionally echoes the link's `url_id` and `alias`.\nCustom-domain links are safe here: clicks are matched by URL id, so a\nsame-alias link on another domain can never bleed in.\n\n**Authentication**: Required \u2014 you must own the URL.\n\n**API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n**Rate Limits**: 60/min, 5,000/day\n\n**Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `variant`\n\n**Metrics**: `clicks`, `unique_clicks`\n\n**Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `variant`, or the `utm_*` tags using query params or a JSON\n`filters` object. Link-identity filters (`short_code`, `url_id`) do not exist\nhere \u2014 the path already selects the link.\n\n**Errors**:\n\n- `400` \u2014 malformed id (not a valid ObjectId)\n- `404` \u2014 no URL with that id in your account. A URL owned by someone\n  else answers identically; this endpoint never confirms foreign ids.",
+        "description": "Get click statistics for a single URL you own.\n\nThe same aggregated analytics as `GET /stats`, pre-scoped to one link \u2014\nthe response additionally echoes the link's `url_id` and `alias`.\nCustom-domain links are safe here: clicks are matched by URL id, so a\nsame-alias link on another domain can never bleed in.\n\n**Authentication**: Required \u2014 you must own the URL.\n\n**API Key Scope**: `stats:read`, `urls:read`, or `admin:all`\n\n**Rate Limits**: 60/min, 5,000/day\n\n**Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,\n`city`, `referrer`, `trigger`, `utm_source`, `utm_medium`,\n`utm_campaign`, `variant`. Note: `trigger` (`qr` vs `link`) is derived\nfrom the `?qr=1` query parameter and is self-reported.\n\n**Metrics**: `clicks`, `unique_clicks`\n\n**Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,\n`referrer`, `trigger`, `variant`, or the `utm_*` tags using query params or a\nJSON `filters` object. Link-identity filters (`short_code`, `url_id`) do not exist\nhere \u2014 the path already selects the link.\n\n**Errors**:\n\n- `400` \u2014 malformed id (not a valid ObjectId)\n- `404` \u2014 no URL with that id in your account. A URL owned by someone\n  else answers identically; this endpoint never confirms foreign ids.",
         "operationId": "getLinkStats",
         "parameters": [
           {
@@ -6724,7 +8512,7 @@
           "Custom Domains"
         ],
         "summary": "Register Custom Domain",
-        "description": "Register a new custom domain for branded short links.\n\nThe domain is born in `PENDING` state. The user must publish the DNS\nrecords returned in `dns_records` at their DNS provider, then call\n`POST /custom-domains/{id}/verify` to trigger verification. Cloudflare\nauto-verifies via HTTP DCV once the CNAME is live and propagated.\n\n**Authentication**: Required (JWT Bearer or API key with `domains:manage`).\n\n**Email verification**: Required (applies to API key callers too).\n\n**Feature gate**: Must be enabled for the calling user.\n\n**Rate Limits**: 10/hour (route, failed attempts count) + `max_per_user`\nowned domains (service quota, any status).",
+        "description": "Register a new custom domain for branded short links.\n\nThe domain is born in `PENDING` state. The user must publish the DNS\nrecords returned in `dns_records` at their DNS provider, then call\n`POST /custom-domains/{id}/verify` to trigger verification. Cloudflare\nauto-verifies via HTTP DCV once the CNAME is live and propagated.\n\n**Authentication**: Required (JWT Bearer or API key with `domains:manage`).\n\n**Email verification**: Required (applies to API key callers too).\n\n**Feature gate**: Must be enabled for the calling user.\n\n**Rate Limits**: 10/hour (route, failed attempts count). Owned domains\n(any status) count against the plan's `custom_domains_max`; a full\nlimit answers 403 `limit_reached`.",
         "operationId": "createCustomDomain",
         "requestBody": {
           "required": true,
@@ -7130,7 +8918,7 @@
           "Custom Domains"
         ],
         "summary": "Update Custom Domain Routing",
-        "description": "Update the per-domain routing config.\n\nPartial update \u2014 send only the fields you want to change. Omit a field to\nleave it untouched. Send explicit `null` to clear a stored value. The\nconfig takes effect only when the domain is `ACTIVE`; non-ACTIVE domains\nreturn 422.\n\n**Configurable fields**:\n- `root_redirect` \u2014 destination for `GET /` (302).\n- `not_found_redirect` \u2014 fallback for any path that doesn't match an alias.\n- `custom_robots_txt` \u2014 body served at `/robots.txt` (\u22644096 chars).\n\n**Authentication**: Required (JWT or API key with `domains:manage`).\n\n**Rate Limits**: 30/min.\n\n**Responses**:\n- 200 \u2014 updated; full domain response returned\n- 403 \u2014 caller does not own this domain\n- 404 \u2014 domain not found (or invalid id)\n- 422 \u2014 domain isn't ACTIVE, or body fails validation",
+        "description": "Update the per-domain routing config.\n\nPartial update \u2014 send only the fields you want to change. Omit a field to\nleave it untouched. Send explicit `null` to clear a stored value. The\nconfig takes effect only when the domain is `ACTIVE`; non-ACTIVE domains\nreturn 422.\n\n**Configurable fields**:\n- `root_redirect` \u2014 destination for `GET /` (302).\n- `not_found_redirect` \u2014 fallback for any path that doesn't match an alias.\n- `custom_robots_txt` \u2014 body served at `/robots.txt` (\u22644096 chars).\n\n**Authentication**: Required (JWT or API key with `domains:manage`).\n\n**Rate Limits**: 30/min.\n\n**Responses**:\n- 200 \u2014 updated; full domain response returned\n- 403 \u2014 caller does not own this domain, or the plan lacks domain polish\n- 404 \u2014 domain not found (or invalid id)\n- 422 \u2014 domain isn't ACTIVE, or body fails validation",
         "operationId": "updateCustomDomain",
         "parameters": [
           {
@@ -7884,7 +9672,7 @@
           "Me"
         ],
         "summary": "Get Feature Availability",
-        "description": "Return the availability state of every gated feature for this account.\n\nStates: `enabled` (render it), `hidden` (the feature doesn't exist for\nthis account), `locked` (reserved \u2014 render as upgrade-gated once plans\nship). Treat features missing from the map as `hidden`. Never used for\nenforcement \u2014 the write endpoints enforce the same gates server-side.\n\n**Authentication**: Required.",
+        "description": "Return the availability state of every gated feature for this account.\n\nStates: `enabled` (render it), `hidden` (the feature doesn't exist for\nthis account), `locked` (render it upgrade-gated: the plan does not\ninclude it). Treat features missing from the map as `hidden`. Never used\nfor enforcement \u2014 the write endpoints enforce the same gates server-side.\n\n**Authentication**: Required.",
         "operationId": "getMyFeatures",
         "responses": {
           "200": {
@@ -7896,6 +9684,163 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/entitlements": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "My Entitlements",
+        "description": "Return the account's plan, feature states, limits with live usage, and\nthe entitlement version.\n\n`version` changes on every subscription or override write. After a\ncheckout, poll until it changes; on every authenticated response,\ncompare it with the `X-Entitlements-Version` header and refetch when\nthey differ.\n\n**Authentication**: Required.",
+        "operationId": "getMyEntitlements",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitlementsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/pro-onboarding": {
+      "post": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Complete Pro Onboarding",
+        "description": "Record that this account has seen the Pro tour. Idempotent: the first\ncompletion is kept, and it is read back as `user.pro_onboarded_at` on\n`GET /auth/me`.\n\n**Authentication**: Required. 403 on the free plan.",
+        "operationId": "completeProOnboarding",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "400": {
             "description": "Bad Request \u2014 invalid parameters",
@@ -8650,6 +10595,1023 @@
         }
       }
     },
+    "/api/v1/me/qr-logos": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "List QR Logos",
+        "description": "The logos you have uploaded for the middle of your QR codes.\n\n**Authentication**: Required.",
+        "operationId": "listQrLogos",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrLogoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Upload QR Logo",
+        "description": "Upload a logo for your QR codes. Uploading the same image again\nreturns the logo it already made.\n\n**Authentication**: Required. **Plan**: Pro.",
+        "operationId": "addQrLogo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrLogoUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrLogoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/qr-logos/{logo_id}": {
+      "delete": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Remove QR Logo",
+        "description": "Remove a logo from your list. Links already using it keep it.\n\n**Authentication**: Required.",
+        "operationId": "deleteQrLogo",
+        "parameters": [
+          {
+            "name": "logo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Logo Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans": {
+      "get": {
+        "tags": [
+          "Plans"
+        ],
+        "summary": "List Plans",
+        "description": "Return the free and pro plans with their features, limits and prices.\n\nA self-hosted deployment has nothing to sell: `prices` is empty and\n`founding` is null there.\n\n**Authentication**: Not required.",
+        "operationId": "listPlans",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlansResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/checkout": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Start Checkout",
+        "description": "Create a checkout for the Pro plan and return where to send the browser.\n\nThe server decides founding-cohort eligibility and attaches the discount;\nno code is ever shown to the user. `return` is the dashboard path to land\non once the payment is confirmed.\n\n**Authentication**: Required (interactive session, verified email).",
+        "operationId": "createCheckout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/portal": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Open Billing Portal",
+        "description": "Return an authenticated link to the billing portal (invoices, payment\nmethod, cancellation).\n\n**Authentication**: Required (interactive session).",
+        "operationId": "createPortalSession",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/summary": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Billing Summary",
+        "description": "The plan's price, next payment, payment method, scheduled cancellation\nand refund window, read from the billing provider.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "getBillingSummary",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/invoices": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "List Invoices",
+        "description": "Up to 50 payments for the account, newest first.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "listInvoices",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/invoices/{invoice_id}/download": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Download Invoice",
+        "description": "A temporary link to the invoice PDF. 404 unless the payment belongs to\nthis account.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "downloadInvoice",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDownloadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/cancel": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Cancel at Period End",
+        "description": "Schedule the monthly subscription to end with the current billing\nperiod. Pro stays until then. 409 `not_cancellable` for yearly plans, no\nsubscription, or a cancellation already scheduled.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "cancelSubscription",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/resume": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Undo Scheduled Cancellation",
+        "description": "Keep the monthly subscription. 409 `nothing_to_resume` when no\ncancellation is scheduled.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "resumeSubscription",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/refund-request": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Request a Refund",
+        "description": "Send a refund request to support. 409 `refund_window_closed` when the\nlast payment is older than 14 days or already refunded.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "requestRefund",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/preview/{short_code}": {
       "get": {
         "tags": [
@@ -8677,6 +11639,112 @@
                 "schema": {
                   "$ref": "#/components/schemas/PublicPreviewResponse"
                 }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/qr/{alias}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "QR Code Image",
+        "description": "The branded QR code for a short link, as a PNG.\n\nThe code encodes the short URL with the scan-tracking parameter, so\nscans show up in the link's analytics as trigger=qr clicks. A friendly\nalias of this image also lives at `/{alias}.qr` on the main domain.\n\n**Authentication**: None. Only resolvable aliases answer; unknown\naliases 404.\n\n**Rate Limits**: 30/min, 2,000/day.",
+        "operationId": "getQrCode",
+        "parameters": [
+          {
+            "name": "alias",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Alias"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 64,
+              "description": "Image size in pixels.",
+              "default": 512,
+              "title": "Size"
+            },
+            "description": "Image size in pixels."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -10554,6 +13622,106 @@
         ],
         "title": "AvailablePicturesResponse"
       },
+      "BillingSummaryResponse": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "recurring",
+                  "prepaid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "Null without a subscription"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Same values as `plan.status` on /me/entitlements"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__schemas__dto__responses__billing__PriceBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextPaymentBlock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recurring only; null when a cancellation is scheduled"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancel_scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Scheduled For"
+          },
+          "update_payment_method_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Payment Method Url",
+            "description": "Hosted page to change the card; recurring only"
+          },
+          "refund_eligible_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Eligible Until",
+            "description": "End of the 14 day refund window; null when closed or refunded"
+          }
+        },
+        "type": "object",
+        "title": "BillingSummaryResponse"
+      },
       "BulkDeleteUrlsRequest": {
         "properties": {
           "ids": {
@@ -10561,10 +13729,10 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Ids",
-            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 100 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
+            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 1000 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
             "examples": [
               [
                 "665f0c2f9e7a4b1d2c3d4e5f",
@@ -10623,10 +13791,10 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Ids",
-            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 100 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
+            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 1000 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
             "examples": [
               [
                 "665f0c2f9e7a4b1d2c3d4e5f",
@@ -10693,10 +13861,10 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Ids",
-            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 100 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
+            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 1000 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
             "examples": [
               [
                 "665f0c2f9e7a4b1d2c3d4e5f",
@@ -10746,10 +13914,10 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Ids",
-            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 100 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
+            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 1000 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
             "examples": [
               [
                 "665f0c2f9e7a4b1d2c3d4e5f",
@@ -10792,10 +13960,10 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 100,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Ids",
-            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 100 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
+            "description": "URL ids (MongoDB ObjectIds, as returned by the list endpoint). 1 to 1000 per request; duplicates are deduplicated server-side (first occurrence wins). One malformed id rejects the whole request \u2014 nothing is attempted.",
             "examples": [
               [
                 "665f0c2f9e7a4b1d2c3d4e5f",
@@ -10911,6 +14079,19 @@
         "title": "BulkUrlResultRow",
         "description": "Per-item verdict.\n\n``error_code`` reuses the API's error-code slugs so clients share\none mapping with the single-item routes: ``not_found`` (no such URL\nin your account \u2014 someone else's id answers the same, deliberately),\n``forbidden`` (blocked link), ``conflict``, ``validation_error``,\nplus ``internal`` (unexpected per-item failure, logged server-side)\nand ``not_attempted`` (processing aborted before this item).\n``error`` is display-safe but not stable; ``error_code`` is the key\nto branch on."
       },
+      "CancelResponse": {
+        "properties": {
+          "cancel_scheduled_for": {
+            "type": "string",
+            "title": "Cancel Scheduled For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cancel_scheduled_for"
+        ],
+        "title": "CancelResponse"
+      },
       "ChainHop": {
         "properties": {
           "url": {
@@ -10940,6 +14121,59 @@
           "https"
         ],
         "title": "ChainHop"
+      },
+      "CheckoutRequest": {
+        "properties": {
+          "cadence": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "year"
+            ],
+            "title": "Cadence",
+            "description": "monthly is a recurring subscription; year is a one-time prepaid purchase"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From",
+            "description": "Catalog key of the feature that sent the user here"
+          },
+          "return": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Return",
+            "description": "Dashboard path to land on after payment",
+            "default": "/dashboard"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cadence"
+        ],
+        "title": "CheckoutRequest"
+      },
+      "CheckoutResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Where to send the browser to pay"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "CheckoutResponse"
       },
       "ClaimItemRequest": {
         "properties": {
@@ -11039,6 +14273,259 @@
         ],
         "title": "ClaimUrlsResponse",
         "description": "Response body for POST /api/v1/urls/claim.\n\nThe batch never hard-fails: every submitted item gets a result, in\nrequest order."
+      },
+      "ClickHistogramResponse": {
+        "properties": {
+          "interval_seconds": {
+            "type": "integer",
+            "title": "Interval Seconds",
+            "description": "Bucket width in seconds."
+          },
+          "from": {
+            "type": "string",
+            "title": "From"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/HistogramBucket"
+            },
+            "type": "array",
+            "title": "Buckets",
+            "description": "Every bucket in the range, zeros included, oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "interval_seconds",
+          "from",
+          "to",
+          "buckets"
+        ],
+        "title": "ClickHistogramResponse"
+      },
+      "ClickHistoryResponse": {
+        "properties": {
+          "clicks": {
+            "items": {
+              "$ref": "#/components/schemas/ClickRow"
+            },
+            "type": "array",
+            "title": "Clicks"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as `before` to get the next older page. Null on the last page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clicks"
+        ],
+        "title": "ClickHistoryResponse"
+      },
+      "ClickRow": {
+        "properties": {
+          "click_id": {
+            "type": "string",
+            "title": "Click Id",
+            "examples": [
+              "3f2b9c1e5a7d4e8f9a0b1c2d3e4f5a6b"
+            ]
+          },
+          "clicked_at": {
+            "type": "string",
+            "title": "Clicked At"
+          },
+          "short_code": {
+            "type": "string",
+            "title": "Short Code",
+            "examples": [
+              "launch"
+            ]
+          },
+          "url_id": {
+            "type": "string",
+            "title": "Url Id",
+            "examples": [
+              "665f0c2f9e7a4b1d2c3d4e5f"
+            ]
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain",
+            "description": "Custom domain, null for the default one."
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "examples": [
+              "Germany"
+            ]
+          },
+          "city": {
+            "type": "string",
+            "title": "City",
+            "examples": [
+              "Berlin"
+            ]
+          },
+          "browser": {
+            "type": "string",
+            "title": "Browser",
+            "examples": [
+              "Chrome"
+            ]
+          },
+          "os": {
+            "type": "string",
+            "title": "Os",
+            "examples": [
+              "Windows"
+            ]
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device",
+            "description": "mobile, tablet, desktop or unknown."
+          },
+          "referrer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referrer",
+            "examples": [
+              "t.co"
+            ]
+          },
+          "bot_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Name"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "variant_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Index"
+          },
+          "trigger": {
+            "type": "string",
+            "title": "Trigger",
+            "description": "How the click arrived: link or qr.",
+            "default": "link"
+          },
+          "redirect_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Ms",
+            "description": "Milliseconds the redirect took to answer."
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination",
+            "description": "Final URL the visitor was redirected to. Null for older clicks."
+          }
+        },
+        "type": "object",
+        "required": [
+          "click_id",
+          "clicked_at",
+          "short_code",
+          "url_id",
+          "country",
+          "city",
+          "browser",
+          "os"
+        ],
+        "title": "ClickRow"
       },
       "ComputedMetrics": {
         "properties": {
@@ -11555,6 +15042,17 @@
               }
             ],
             "description": "Custom social preview served to link-preview crawlers (WhatsApp, Discord, Slack, iMessage, \u2026). The object replaces the whole setting; on PATCH pass null to remove. Requires a verified account with the feature enabled. Note: platforms cache previews for ~7-30 days \u2014 edits propagate slowly (the Facebook Sharing Debugger, LinkedIn Post Inspector, and Telegram's @WebpageBot force a refresh)."
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this link's QR code looks, overriding the account's QR style. On update, pass `null` to go back to the account style."
           }
         },
         "type": "object",
@@ -12399,6 +15897,57 @@
         "title": "EmojiSetResponse",
         "description": "The accepted emoji catalogue and its policy caps.\n\nEmoji values are RAW characters in canonical form (no ``U+FE0F``). Each\ncarries its canonical Unicode category (``g``) and the array is ordered by\ncanonical group and within-group order, so a picker can render category\ntabs and open on Smileys rather than symbols."
       },
+      "EmptyResponse": {
+        "properties": {},
+        "type": "object",
+        "title": "EmptyResponse"
+      },
+      "EntitlementsResponse": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Owner entitlement version",
+            "examples": [
+              3
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanBlock"
+          },
+          "features": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FeatureState"
+            },
+            "type": "object",
+            "title": "Features",
+            "description": "Per-feature UI state; treat missing keys as hidden"
+          },
+          "limits": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LimitBlock"
+            },
+            "type": "object",
+            "title": "Limits"
+          },
+          "over_limit": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OverLimitBlock"
+            },
+            "type": "object",
+            "title": "Over Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "plan",
+          "features",
+          "limits"
+        ],
+        "title": "EntitlementsResponse",
+        "description": "Everything the dashboard needs to render plan state in one call.\n\n``version`` changes on every effective subscription or override write;\nclients poll it after checkout and compare it with the\n``X-Entitlements-Version`` header on every authenticated response."
+      },
       "ErrorResponse": {
         "properties": {
           "error": {
@@ -12582,6 +16131,51 @@
         "title": "FeaturesResponse",
         "description": "Per-feature availability for the authenticated account.\n\nKeys are the exposed feature names (``services.feature_flag_service.\nEXPOSED_FEATURES``); values tell the client what to render. Clients\nmust treat unknown keys as informational and missing keys as HIDDEN,\nso the feature list can grow without breaking older frontends."
       },
+      "FoundingBlock": {
+        "properties": {
+          "monthly": {
+            "$ref": "#/components/schemas/app__schemas__dto__responses__entitlements__PriceBlock"
+          },
+          "year": {
+            "$ref": "#/components/schemas/app__schemas__dto__responses__entitlements__PriceBlock"
+          },
+          "seats_total": {
+            "type": "integer",
+            "title": "Seats Total"
+          },
+          "seats_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seats Left",
+            "description": "Null until billing reports the count"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Null until the checkout window opens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "monthly",
+          "year",
+          "seats_total"
+        ],
+        "title": "FoundingBlock"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -12647,6 +16241,119 @@
         "title": "HealthResponse",
         "description": "Response body for GET /health."
       },
+      "HistogramBucket": {
+        "properties": {
+          "t": {
+            "type": "string",
+            "title": "T",
+            "description": "Bucket start, aligned to the interval in UTC."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Clicks in the bucket."
+          },
+          "bots": {
+            "type": "integer",
+            "title": "Bots",
+            "description": "Of those, clicks from bots."
+          }
+        },
+        "type": "object",
+        "required": [
+          "t",
+          "total",
+          "bots"
+        ],
+        "title": "HistogramBucket"
+      },
+      "InvoiceDownloadResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Temporary link to the invoice PDF"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "InvoiceDownloadResponse"
+      },
+      "InvoiceItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Minor units",
+            "examples": [
+              900
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "refunded",
+              "pending",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "currency",
+          "status",
+          "description"
+        ],
+        "title": "InvoiceItem"
+      },
+      "InvoiceListResponse": {
+        "properties": {
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceItem"
+            },
+            "type": "array",
+            "title": "Invoices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoices"
+        ],
+        "title": "InvoiceListResponse"
+      },
       "LayoutResponse": {
         "properties": {
           "layout": {
@@ -12665,6 +16372,38 @@
         },
         "type": "object",
         "title": "LayoutResponse"
+      },
+      "LimitBlock": {
+        "properties": {
+          "max": {
+            "type": "integer",
+            "title": "Max",
+            "description": "Plan maximum; -1 means unlimited",
+            "examples": [
+              5
+            ]
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used",
+            "description": "Live count for countable limits; null for windows and rates",
+            "examples": [
+              2
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "max"
+        ],
+        "title": "LimitBlock"
       },
       "LinkStatsResponse": {
         "properties": {
@@ -13164,6 +16903,35 @@
         "title": "MetadataResponse",
         "description": "Parsed meta tags of a destination page.\n\n``title``/``description``/``image``/``color``/``site_name`` are the\nnormalized best-picks (og \u2192 twitter \u2192 html fallbacks) ready to prefill\na link's ``meta_tags``; ``og``/``twitter`` carry the raw families."
       },
+      "NextPaymentBlock": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "examples": [
+              900
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency",
+          "date"
+        ],
+        "title": "NextPaymentBlock"
+      },
       "OAuthProvider": {
         "type": "string",
         "enum": [
@@ -13376,6 +17144,198 @@
         "type": "object",
         "title": "OnboardingStateResponse",
         "description": "Response body for GET/PUT /auth/onboarding (200).\n\nA resume pointer, nothing more. Empty (step=null) means nothing to\nresume: never started, expired, or already completed \u2014 completion is\na permanent account fact exposed as ``user.onboarded_at`` on\n/auth/me, not part of this cache."
+      },
+      "OverLimitBlock": {
+        "properties": {
+          "paused": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paused",
+            "description": "Ids of items paused because the limit shrank below them"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paused"
+        ],
+        "title": "OverLimitBlock"
+      },
+      "PaymentMethodBlock": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "card",
+              "paypal",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "examples": [
+              "Visa ending 4242"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "PaymentMethodBlock"
+      },
+      "PlanBlock": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Effective plan",
+            "examples": [
+              "pro"
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Subscription status; null on the free plan",
+            "examples": [
+              "active"
+            ]
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Term end, or the grace end while in grace; null when nothing ends"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "recurring is a monthly subscription, prepaid is a one-time year; null without a subscription"
+          },
+          "founding": {
+            "type": "boolean",
+            "title": "Founding",
+            "description": "Founding cohort member",
+            "default": false
+          },
+          "renews": {
+            "type": "boolean",
+            "title": "Renews",
+            "description": "True when the term renews on its own at `until`; false when it ends",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PlanBlock"
+      },
+      "PlanEntry": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "pro"
+            ]
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Features"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Limits",
+            "description": "-1 means unlimited"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "features",
+          "limits"
+        ],
+        "title": "PlanEntry"
+      },
+      "PlansResponse": {
+        "properties": {
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanEntry"
+            },
+            "type": "array",
+            "title": "Plans"
+          },
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/app__schemas__dto__responses__entitlements__PriceBlock"
+            },
+            "type": "object",
+            "title": "Prices",
+            "description": "Keyed by cadence: monthly (recurring), year (one-time); empty on a self-hosted deployment"
+          },
+          "founding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundingBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "plans"
+        ],
+        "title": "PlansResponse",
+        "description": "Public projection of the feature catalog plus display prices."
+      },
+      "PortalResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Authenticated customer portal link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "PortalResponse"
       },
       "PreviewDestination": {
         "properties": {
@@ -13623,6 +17583,11 @@
             "type": "string",
             "title": "Short Url"
           },
+          "whitelabel": {
+            "type": "boolean",
+            "title": "Whitelabel",
+            "default": false
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -13756,11 +17721,16 @@
           "link": {
             "$ref": "#/components/schemas/PublicLinkFacts"
           },
+          "whitelabel": {
+            "type": "boolean",
+            "title": "Whitelabel",
+            "default": false
+          },
           "stats": {
             "additionalProperties": true,
             "type": "object",
             "title": "Stats",
-            "description": "The modern stats wire shape (same as GET /api/v1/stats): summary, metrics keyed '{metric}_by_{dimension}', time_range, time_bucket_info, computed_metrics. v1 links carry a 'clicks_by_bots' dimension and no 'city'/'device'; v2 the reverse."
+            "description": "The modern stats wire shape (same as GET /api/v1/stats): summary, metrics keyed '{metric}_by_{dimension}', time_range, time_bucket_info, computed_metrics. v1 links carry a 'clicks_by_bots' dimension and no 'city'/'device'/'trigger'; v2 the reverse."
           }
         },
         "type": "object",
@@ -13793,6 +17763,197 @@
         ],
         "title": "PutLayoutRequest"
       },
+      "QrLogoListResponse": {
+        "properties": {
+          "logos": {
+            "items": {
+              "$ref": "#/components/schemas/QrLogoResponse"
+            },
+            "type": "array",
+            "title": "Logos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "logos"
+        ],
+        "title": "QrLogoListResponse"
+      },
+      "QrLogoResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "name"
+        ],
+        "title": "QrLogoResponse"
+      },
+      "QrLogoUploadRequest": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "description": "The logo as a base64 data URI (png, jpeg or webp), up to 512 KB."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name",
+            "description": "A label to tell logos apart.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "QrLogoUploadRequest"
+      },
+      "QrStyleRequest": {
+        "properties": {
+          "dot_style": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded",
+              "extra-rounded"
+            ],
+            "title": "Dot Style",
+            "description": "Shape of each module.",
+            "default": "square"
+          },
+          "marker_border": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded-square",
+              "circle"
+            ],
+            "title": "Marker Border",
+            "description": "Shape of the three corner markers.",
+            "default": "rounded-square"
+          },
+          "marker_center": {
+            "type": "string",
+            "enum": [
+              "square",
+              "circle"
+            ],
+            "title": "Marker Center",
+            "description": "Shape inside each corner marker.",
+            "default": "circle"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Color",
+            "description": "Ink color as #RRGGBB. The background is always white.",
+            "default": "#1B1B1F"
+          },
+          "logo": {
+            "type": "string",
+            "enum": [
+              "spoo",
+              "none",
+              "custom"
+            ],
+            "title": "Logo",
+            "description": "Center mark: `spoo`, `none`, or `custom` (one of your uploaded logos, named by `logo_url`). Anything but `spoo` needs the Pro plan.",
+            "default": "spoo"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url",
+            "description": "With `logo: custom`, the `url` of one of your logos from GET /me/qr-logos."
+          }
+        },
+        "type": "object",
+        "title": "QrStyleRequest"
+      },
+      "QrStyleResponse": {
+        "properties": {
+          "dot_style": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded",
+              "extra-rounded"
+            ],
+            "title": "Dot Style"
+          },
+          "marker_border": {
+            "type": "string",
+            "enum": [
+              "square",
+              "rounded-square",
+              "circle"
+            ],
+            "title": "Marker Border"
+          },
+          "marker_center": {
+            "type": "string",
+            "enum": [
+              "square",
+              "circle"
+            ],
+            "title": "Marker Center"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "logo": {
+            "type": "string",
+            "enum": [
+              "spoo",
+              "none",
+              "custom"
+            ],
+            "title": "Logo"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dot_style",
+          "marker_border",
+          "marker_center",
+          "color",
+          "logo"
+        ],
+        "title": "QrStyleResponse"
+      },
       "RefreshResponse": {
         "properties": {
           "access_token": {
@@ -13810,6 +17971,25 @@
         ],
         "title": "RefreshResponse",
         "description": "Response body for POST /auth/refresh (200)."
+      },
+      "RefundRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why the customer is asking"
+          }
+        },
+        "type": "object",
+        "title": "RefundRequest"
       },
       "RegisterRequest": {
         "properties": {
@@ -14400,11 +18580,35 @@
               }
             ],
             "title": "End Date"
+          },
+          "clamped": {
+            "type": "boolean",
+            "title": "Clamped",
+            "default": false
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
           }
         },
         "type": "object",
         "title": "StatsTimeRange",
         "description": "Time range metadata inside StatsResponse."
+      },
+      "SubscriptionKind": {
+        "type": "string",
+        "enum": [
+          "recurring",
+          "prepaid"
+        ],
+        "title": "SubscriptionKind"
       },
       "TagColor": {
         "type": "string",
@@ -15101,6 +19305,17 @@
               }
             ],
             "description": "Custom social preview served to link-preview crawlers (WhatsApp, Discord, Slack, iMessage, \u2026). The object replaces the whole setting; on PATCH pass null to remove. Requires a verified account with the feature enabled. Note: platforms cache previews for ~7-30 days \u2014 edits propagate slowly (the Facebook Sharing Debugger, LinkedIn Post Inspector, and Telegram's @WebpageBot force a refresh)."
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this link's QR code looks, overriding the account's QR style. On update, pass `null` to go back to the account style."
           }
         },
         "type": "object",
@@ -15349,6 +19564,17 @@
               }
             ],
             "description": "Custom social preview, if configured."
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This link's own QR style; null means the account style."
           }
         },
         "type": "object",
@@ -15611,6 +19837,11 @@
             ],
             "title": "Total Clicks"
           },
+          "qr_scans": {
+            "type": "integer",
+            "title": "Qr Scans",
+            "default": 0
+          },
           "last_click": {
             "anyOf": [
               {
@@ -15684,6 +19915,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MetaTagsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleResponse"
               },
               {
                 "type": "null"
@@ -15900,6 +20141,17 @@
             ],
             "description": "Custom social preview, if configured."
           },
+          "qr_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QrStyleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This link's own QR style; null means the account style."
+          },
           "claim_token": {
             "anyOf": [
               {
@@ -16026,7 +20278,7 @@
           "plan": {
             "type": "string",
             "title": "Plan",
-            "description": "Subscription plan",
+            "description": "Effective plan",
             "examples": [
               "free"
             ]
@@ -16047,6 +20299,18 @@
             ],
             "title": "Onboarded At",
             "description": "When the user completed onboarding (null = never)"
+          },
+          "pro_onboarded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pro Onboarded At",
+            "description": "When the user completed the Pro tour (null = not yet)"
           },
           "auth_providers": {
             "items": {
@@ -16585,6 +20849,65 @@
           "disabled"
         ],
         "title": "WebhookStatus"
+      },
+      "app__schemas__dto__responses__billing__PriceBlock": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Minor units, after any discount",
+            "examples": [
+              900
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Interval"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency",
+          "interval"
+        ],
+        "title": "PriceBlock"
+      },
+      "app__schemas__dto__responses__entitlements__PriceBlock": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Whole units",
+            "examples": [
+              15
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "PriceBlock"
       }
     },
     "securitySchemes": {

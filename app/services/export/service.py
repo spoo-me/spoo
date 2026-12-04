@@ -54,12 +54,15 @@ class ExportService:
         self,
         query: ExportQuery,
         owner_id: str | None,
+        *,
+        window_days: int,
     ) -> ExportResult:
         """Retrieve stats and serialise them in the requested format.
 
         Args:
-            query:    Validated ExportQuery DTO with format and stats parameters.
-            owner_id: String user ID of the authenticated caller.
+            query:       Validated ExportQuery DTO with format and stats parameters.
+            owner_id:    String user ID of the authenticated caller.
+            window_days: Caller's plan analytics retention window (``-1`` unlimited).
 
         Raises:
             ValidationError: Unknown format.
@@ -67,7 +70,7 @@ class ExportService:
         """
         formatter = self._formatter(query.format)
 
-        data = await self._stats.query(query, owner_id)
+        data = await self._stats.query(query, owner_id, window_days=window_days)
 
         content = formatter.serialize(data)
 
@@ -84,6 +87,8 @@ class ExportService:
         self,
         query: LinkExportQuery,
         url: UrlV2Doc,
+        *,
+        window_days: int,
     ) -> ExportResult:
         """Export per-link stats for an already-resolved owned URL.
 
@@ -91,8 +96,9 @@ class ExportService:
         contract as StatsService.query_link). The filename carries the alias.
 
         Args:
-            query: Validated LinkExportQuery DTO.
-            url:   The owned URL document resolved by the route.
+            query:       Validated LinkExportQuery DTO.
+            url:         The owned URL document resolved by the route.
+            window_days: Caller's plan analytics retention window (``-1`` unlimited).
 
         Raises:
             ValidationError: Unknown format.
@@ -100,7 +106,7 @@ class ExportService:
         """
         formatter = self._formatter(query.format)
 
-        data = await self._stats.query_link(query, url)
+        data = await self._stats.query_link(query, url, window_days=window_days)
 
         content = formatter.serialize(data)
 

@@ -49,7 +49,9 @@ def test_python_emits_exactly_the_fixture_shapes(fixture):
     assert cache_key(domain, code) == fixture["key"]
 
     entry = EdgeCacheEntry(
-        url=fixture["value"]["url"], status=fixture["value"]["status"]
+        url=fixture["value"]["url"],
+        status=fixture["value"]["status"],
+        track=fixture["value"].get("track"),
     )
     # Wire format omits absent optionals (og_html) — a plain redirect must
     # stay byte-compatible with pre-meta-tags workers.
@@ -69,6 +71,7 @@ def test_python_emits_exactly_the_geo_fixture_shapes(fixture):
         url=fixture["value"]["url"],
         status=fixture["value"]["status"],
         rules=fixture["value"]["rules"],
+        track=fixture["value"].get("track"),
     )
     assert json.loads(entry.to_kv_json()) == fixture["value"]
 

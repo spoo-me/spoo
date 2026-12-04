@@ -7,6 +7,7 @@ Errors are handled by BaseRepository.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
@@ -47,6 +48,17 @@ class UserRepository(BaseRepository[UserDoc]):
     async def find_by_id(self, user_id: ObjectId) -> UserDoc | None:
         """Find a user by ObjectId."""
         return await self._find_one({"_id": user_id})
+
+    async def find_by_storage_prefix(self, prefix: str) -> UserDoc | None:
+        """Find a user by their pinned R2 storage prefix."""
+        return await self._find_one({"storage_prefix": prefix})
+
+    async def mark_pro_onboarded(self, user_id: ObjectId) -> bool:
+        """Stamp the first Pro tour completion; later calls change nothing."""
+        return await self._update_modified(
+            {"_id": user_id, "pro_onboarded_at": None},
+            {"$set": {"pro_onboarded_at": datetime.now(timezone.utc)}},
+        )
 
     async def find_by_oauth_provider(
         self, provider: str, provider_user_id: str
@@ -228,3 +240,34 @@ class UserRepository(BaseRepository[UserDoc]):
         can never hard-delete a live account.
         """
         return await self._delete({"_id": user_id, "status": UserStatus.ERASING.value})
+
+    async def add_qr_logo(
+        self, user_id: ObjectId, logo: dict[str, object], *, max_logos: int
+    ) -> bool:
+        """Atomically push a QR logo unless its id already exists or cap is reached."""
+        return await self._update(
+            {
+                "_id": user_id,
+                "qr_logos.id": {"$ne": logo["id"]},
+                f"qr_logos.{max_logos - 1}": {"$exists": False},
+            },
+            {"$push": {"qr_logos": logo}},
+        )
+
+    async def find_by_image_asset(
+        self, *, image_url: str | None = None, sha256: str | None = None
+    ) -> list[UserDoc]:
+        """Return every user whose pfp or qr_logos references *image_url* or *sha256*."""
+        clauses: list[dict] = []
+        if image_url:
+            clauses.append({"pfp.url": image_url})
+            clauses.append({"qr_logos.url": image_url})
+        if sha256:
+            digest = sha256.lower()
+            pattern = f"/{re.escape(digest)}(?:\\.[a-z0-9]+)?$"
+            clauses.append({"pfp.url": {"$regex": pattern, "$options": "i"}})
+            clauses.append({"qr_logos.id": digest})
+            clauses.append({"qr_logos.url": {"$regex": pattern, "$options": "i"}})
+        if not clauses:
+            return []
+        return await self._find_many({"$or": clauses}, limit=None)

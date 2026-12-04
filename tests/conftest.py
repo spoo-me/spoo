@@ -29,6 +29,8 @@ if not os.environ.get("JWT_SECRET"):
 from app.config import AppSettings
 from app.middleware.error_handler import register_error_handlers
 from app.middleware.rate_limiter import limiter
+from app.services.entitlements import for_plan
+from app.services.features.catalog import Plan
 
 _STATIC_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static"
@@ -93,12 +95,22 @@ def build_test_app(
         app.state.page_layout_service = AsyncMock()
         app.state.oauth_service = AsyncMock()
         app.state.profile_picture_service = AsyncMock()
+        app.state.qr_logo_service = AsyncMock()
         app.state.contact_service = AsyncMock()
         app.state.click_service = AsyncMock()
         app.state.click_sink = AsyncMock()
         app.state.app_grant_repo = AsyncMock()
         app.state.custom_domain_service = AsyncMock()
         app.state.feature_flag_service = AsyncMock()
+        app.state.entitlement_service = AsyncMock()
+        app.state.entitlement_service.resolve_for = AsyncMock(
+            return_value=for_plan(Plan.FREE)
+        )
+        app.state.entitlement_service.usage_for = AsyncMock(return_value={})
+        app.state.entitlement_service.plan_hint_for = AsyncMock(return_value="free")
+        app.state.entitlement_service.over_limit_for = AsyncMock(return_value={})
+        app.state.billing_service = AsyncMock()
+        app.state.billing_service.founding_status = AsyncMock(return_value=(0, None))
         app.state.tenant_resolver = AsyncMock()
         # A REAL permissive L0 gate (no providers): valid URLs pass,
         # invalid/self-links reject — matches the pre-gate route behavior.
@@ -118,6 +130,20 @@ def build_test_app(
     # Set outside the lifespan — some tests build TestClient without a `with`
     # block (no lifespan run) and the redirect route always resolves GeoIP.
     application.state.geoip = AsyncMock()
+    # Same reason for these three: the Entitled dependency and the auth
+    # dependency read them on every request, lifespan or not.
+    application.state.db = MagicMock()
+    application.state.settings = settings
+    application.state.entitlement_service = AsyncMock()
+    application.state.entitlement_service.resolve_for = AsyncMock(
+        return_value=for_plan(Plan.FREE)
+    )
+    application.state.entitlement_service.usage_for = AsyncMock(return_value={})
+    application.state.entitlement_service.over_limit_for = AsyncMock(return_value={})
+    application.state.billing_service = AsyncMock()
+    application.state.billing_service.founding_status = AsyncMock(
+        return_value=(0, None)
+    )
     application.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     register_error_handlers(application)
 

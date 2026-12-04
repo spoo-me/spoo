@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.models.base import ANONYMOUS_OWNER_ID, MongoBaseModel, PyObjectId
+from app.schemas.models.qr_style import QrStyle
 from app.shared.datetime_utils import as_aware_utc
 from app.shared.url_utils import (
     link_destination_urls,
@@ -289,7 +290,11 @@ class UrlV2Doc(MongoBaseModel):
     unblocked_at: datetime | None = None
     private_stats: bool | None = True  # None for anonymous/unowned URLs
     meta_tags: LinkMetaTags | None = None
+    # Overrides the owner's account QR style; None draws with that default.
+    qr_style: QrStyle | None = None
     total_clicks: int = Field(default=0, ge=0)
+    # Counted since scan tracking shipped; part of total_clicks, not extra.
+    qr_scans: int = Field(default=0, ge=0)
     last_click: datetime | None = None
     updated_at: datetime | None = None
     # Claim tokens: sha256 of the one-time bearer token minted on anonymous

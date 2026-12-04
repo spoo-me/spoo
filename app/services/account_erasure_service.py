@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from app.errors import R2StorageError
 from app.infrastructure.logging import get_logger
+from app.schemas.models.subscription import SubscriptionProvider
 from app.services.image_ingest import owner_key_prefix
 from app.services.scheduler.registry import ScheduledTask
 
@@ -35,17 +36,25 @@ if TYPE_CHECKING:
     from app.repositories.api_key_repository import ApiKeyRepository
     from app.repositories.app_grant_repository import AppGrantRepository
     from app.repositories.click_repository import ClickRepository
+    from app.repositories.entitlement_event_repository import (
+        EntitlementEventRepository,
+    )
+    from app.repositories.entitlement_override_repository import (
+        EntitlementOverrideRepository,
+    )
     from app.repositories.feature_flag_repository import FeatureFlagRepository
     from app.repositories.page_layout_repository import PageLayoutRepository
     from app.repositories.report_repository import (
         ReportRepository,
         ReportSubmissionRepository,
     )
+    from app.repositories.subscription_repository import SubscriptionRepository
     from app.repositories.token_repository import TokenRepository
     from app.repositories.user_repository import UserRepository
     from app.repositories.webhook_delivery_repository import WebhookDeliveryRepository
     from app.repositories.webhook_endpoint_repository import WebhookEndpointRepository
     from app.repositories.webhook_event_repository import WebhookEventRepository
+    from app.services.billing.port import BillingProvider
     from app.services.custom_domain_service import CustomDomainService
     from app.services.tag_service import TagService
     from app.services.url_service import UrlService
@@ -130,6 +139,10 @@ class AccountErasureService:
         report_repo: ReportRepository,
         report_submission_repo: ReportSubmissionRepository,
         feature_flag_repo: FeatureFlagRepository,
+        subscription_repo: SubscriptionRepository,
+        override_repo: EntitlementOverrideRepository,
+        entitlement_event_repo: EntitlementEventRepository,
+        billing_provider: BillingProvider | None = None,
         r2_storage: R2StorageClient | None = None,
         posthog: PostHogEraser | None = None,
         mailer: ErasureMailer | None = None,
@@ -153,6 +166,10 @@ class AccountErasureService:
         self._report_repo = report_repo
         self._report_submission_repo = report_submission_repo
         self._feature_flag_repo = feature_flag_repo
+        self._subscription_repo = subscription_repo
+        self._override_repo = override_repo
+        self._entitlement_event_repo = entitlement_event_repo
+        self._billing_provider = billing_provider
         # None ⇒ no R2 on this deployment; the sweep step counts 0.
         self._r2_storage = r2_storage
         self._posthog = posthog or NoopPostHogEraser()
@@ -249,6 +266,14 @@ class AccountErasureService:
         counts["feature_flags_pulled"] = await self._feature_flag_repo.pull_allowlisted(
             user_id, email
         )
+        await self._cancel_billing_subscriptions(user_id)
+        counts["subscriptions"] = await self._subscription_repo.delete_by_user(user_id)
+        counts["entitlement_overrides"] = await self._override_repo.delete_by_user(
+            user_id
+        )
+        counts[
+            "entitlement_events"
+        ] = await self._entitlement_event_repo.delete_by_user(user_id)
         counts["r2_objects"] = await self._sweep_r2(r2_prefixes)
         # External systems, then the doc itself — LAST among deletes.
         await self._erase_posthog(user_id)
@@ -309,6 +334,27 @@ class AccountErasureService:
         }
 
     # ── Internal ────────────────────────────────────────────────────────
+
+    async def _cancel_billing_subscriptions(self, user_id: ObjectId) -> None:
+        """Cancel any live provider subscription before deleting the local doc."""
+        if self._billing_provider is None:
+            return
+        sub = await self._subscription_repo.find_by_user(user_id)
+        if sub is None or sub.provider is not SubscriptionProvider.PADDLE:
+            return
+        sub_ids = {
+            sub.provider_ids.get("subscription_id"),
+            sub.provider_ids.get("cancel_pending"),
+        } - {None, ""}
+        for sub_id in sorted(sub_ids):
+            remote = await self._billing_provider.fetch_subscription(sub_id)
+            if remote.status != "canceled":
+                await self._billing_provider.cancel_immediately(sub_id)
+                log.info(
+                    "account_erasure_subscription_canceled",
+                    user_id=str(user_id),
+                    subscription_id=sub_id,
+                )
 
     async def _sweep_r2(self, prefixes: tuple[str, ...]) -> int:
         """Delete every stored object under the owner's key prefix(es).

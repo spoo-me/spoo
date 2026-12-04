@@ -16,12 +16,13 @@ from fastapi.responses import Response
 from app.dependencies import (
     STATS_SCOPES,
     CurrentUser,
+    Entitled,
     ExportSvc,
     UrlSvc,
     require_scopes,
 )
 from app.middleware.openapi import EXPORT_RESPONSES
-from app.middleware.rate_limiter import Limits, limiter
+from app.middleware.rate_limiter import Limits, limiter, plan_scaled
 from app.routes.api_v1._helpers import parse_url_id
 from app.schemas.dto.requests.stats import ExportQuery, LinkExportQuery
 
@@ -59,11 +60,12 @@ _EXPORT_200_RESPONSES = {
     operation_id="exportStats",
     summary="Export Statistics",
 )
-@limiter.limit(Limits.API_EXPORT_AUTHED)
+@limiter.limit(plan_scaled(Limits.API_EXPORT_AUTHED))
 async def export_v1(
     request: Request,
     query: Annotated[ExportQuery, Query()],
     export_service: ExportSvc,
+    entitlements: Entitled,
     user: CurrentUser = Depends(require_scopes(STATS_SCOPES)),  # noqa: B008
 ) -> Response:
     """Export click statistics across all URLs you own as a downloadable file.
@@ -91,7 +93,11 @@ async def export_v1(
     **Note**: Export generation is resource-intensive. Lower rate limits apply
     compared to other endpoints.
     """
-    result = await export_service.export(query, str(user.user_id))
+    result = await export_service.export(
+        query,
+        str(user.user_id),
+        window_days=entitlements.limit("analytics_window_days"),
+    )
     return Response(
         content=result.content,
         media_type=result.mimetype,
@@ -105,7 +111,7 @@ async def export_v1(
     operation_id="exportLinkStats",
     summary="Export Link Statistics",
 )
-@limiter.limit(Limits.API_EXPORT_AUTHED)
+@limiter.limit(plan_scaled(Limits.API_EXPORT_AUTHED))
 async def export_link_v1(
     request: Request,
     url_id: Annotated[
@@ -115,6 +121,7 @@ async def export_link_v1(
     query: Annotated[LinkExportQuery, Query()],
     export_service: ExportSvc,
     url_service: UrlSvc,
+    entitlements: Entitled,
     user: CurrentUser = Depends(require_scopes(STATS_SCOPES)),  # noqa: B008
 ) -> Response:
     """Export click statistics for a single URL you own.
@@ -147,7 +154,11 @@ async def export_link_v1(
     """
     oid = parse_url_id(url_id)
     url = await url_service.get_owned(oid, user.user_id)
-    result = await export_service.export_link(query, url)
+    result = await export_service.export_link(
+        query,
+        url,
+        window_days=entitlements.limit("analytics_window_days"),
+    )
     return Response(
         content=result.content,
         media_type=result.mimetype,

@@ -111,6 +111,50 @@ def test_redirect_without_utm_params_emits_none():
     assert event.utm_campaign is None
 
 
+def test_redirect_qr_param_marks_trigger_qr():
+    """qr=1 is the contract every rendered QR image carries — the click
+    records how it arrived without the destination ever seeing the param."""
+    url_data = _make_cache_data(schema_version="v2")
+    mock_url_svc = AsyncMock()
+    mock_url_svc.resolve = AsyncMock(return_value=(url_data, "v2"))
+    mock_click_sink = AsyncMock()
+
+    app = build_test_app(
+        redirect_router,
+        overrides={
+            get_url_service: lambda: mock_url_svc,
+            get_click_sink: lambda: mock_click_sink,
+        },
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    resp = client.get("/abc123?qr=1", follow_redirects=False)
+
+    assert resp.status_code == 302
+    event = mock_click_sink.emit.call_args[0][0]
+    assert event.trigger == "qr"
+
+
+def test_redirect_without_qr_param_marks_trigger_link():
+    url_data = _make_cache_data(schema_version="v2")
+    mock_url_svc = AsyncMock()
+    mock_url_svc.resolve = AsyncMock(return_value=(url_data, "v2"))
+    mock_click_sink = AsyncMock()
+
+    app = build_test_app(
+        redirect_router,
+        overrides={
+            get_url_service: lambda: mock_url_svc,
+            get_click_sink: lambda: mock_click_sink,
+        },
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    for path in ("/abc123", "/abc123?qr=0", "/abc123?qr=banana"):
+        resp = client.get(path, follow_redirects=False)
+        assert resp.status_code == 302
+        event = mock_click_sink.emit.call_args[0][0]
+        assert event.trigger == "link"
+
+
 def test_redirect_v1_active_url():
     """GET /{code} for an active v1 URL -> 302."""
     url_data = _make_cache_data(schema_version="v1", alias="xYz789")
