@@ -80,6 +80,7 @@ RESERVED_ALIASES: frozenset[str] = frozenset(
         "tools",
         "tos",
         "twitter",
+        "upgrade",
         "verify",
         "_next",
         "_not-found",
