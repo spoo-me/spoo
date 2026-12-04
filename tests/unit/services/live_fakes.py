@@ -40,6 +40,11 @@ class FakeRedis:
         self._guard()
         return int(self.zsets.get(key, {}).pop(member, None) is not None)
 
+    async def expire(self, key: str, seconds: int) -> bool:
+        self._guard()
+        self.expiries[key] = seconds
+        return True
+
     async def time(self) -> tuple[int, int]:
         now = time.time()
         return int(now), int((now % 1) * 1_000_000)

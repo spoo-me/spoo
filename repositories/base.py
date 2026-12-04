@@ -214,10 +214,13 @@ class BaseRepository(Generic[T]):
             )
             raise
 
-    async def _aggregate(self, pipeline: list[dict]) -> list[dict]:
+    async def _aggregate(
+        self, pipeline: list[dict], *, max_time_ms: int | None = None
+    ) -> list[dict]:
         """Run an aggregation pipeline and return all result documents."""
         try:
-            cursor = await self._col.aggregate(pipeline)
+            kwargs = {"maxTimeMS": max_time_ms} if max_time_ms is not None else {}
+            cursor = await self._col.aggregate(pipeline, **kwargs)
             return await cursor.to_list(length=None)
         except PyMongoError as exc:
             log.error(

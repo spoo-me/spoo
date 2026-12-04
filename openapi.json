@@ -3769,6 +3769,1705 @@
         }
       }
     },
+    "/api/v1/clicks/live": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "Stream Your Clicks Live",
+        "description": "Server-Sent Events. Each click on any of your links arrives as\n\n```\nid: <stream id>\nevent: click\ndata: <click row JSON>\n```\n\nNarrow the stream with `link`, `domain`, `short_code`, `country`, `city`,\n`browser`, `os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign` and `variant`. Filters combine with AND. For `domain`,\n`device`, `referrer`, `bot`, `utm_*` and `variant` an empty value matches\nclicks where that field is null (direct traffic, default domain, not a\nbot); an empty value on any other filter is `422`.\n\nA `: ping` comment follows every 15 seconds of quiet. Reconnect with the\n`Last-Event-ID` header to resume (the browser does this itself); the\nserver keeps about the last 500 clicks for a few minutes. Clicks made\nwhile no stream was open are not replayed, use `GET /clicks` for those.\n\nAt most 5 streams can be open per account, more answer `429`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.",
+        "operationId": "streamClicks",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A `text/event-stream` of `click` events.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clicks": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "List Your Recent Clicks",
+        "description": "Your clicks across every link, newest first. Pass `next_cursor` back\nas `before` for the next older page; it is `null` on the last page.\n\nRows carry the same fields as the live stream and never the visitor's IP.\nFilter with `link`, `domain`, `short_code`, `country`, `city`, `browser`,\n`os`, `device`, `referrer`, `bot`, `utm_source`, `utm_medium`,\n`utm_campaign` and `variant` (AND-combined, exact match, 256 characters\nat most). For `domain`, `device`, `referrer`, `bot`, `utm_*` and `variant`\nan empty value matches clicks where that field is null; an empty value\non any other filter is `422`.\n\n`from` (inclusive) and `to` (exclusive) are ISO 8601 times, naive means\nUTC, and `from` must be before `to`. They combine with `before`.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 60/min",
+        "operationId": "listClicks",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks at or after this time. ISO 8601, naive means UTC.",
+              "title": "From"
+            },
+            "description": "Only clicks at or after this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks before this time. ISO 8601, naive means UTC.",
+              "title": "To"
+            },
+            "description": "Only clicks before this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Rows per page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Rows per page."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` from the previous page.",
+              "title": "Before"
+            },
+            "description": "`next_cursor` from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClickHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clicks/histogram": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "Click Counts Over Time",
+        "description": "Click counts per time bucket across your links, for the timeline above\nthe click table. Takes the same filters as `GET /clicks`.\n\n`from` is required, `to` defaults to now, and the range is at most 31\ndays. `buckets` (10 to 240, default 60) is a target: the server uses the\nsmallest of 1s, 5s, 10s, 15s, 30s, 1m, 5m, 10m, 15m, 30m, 1h, 3h, 6h, 12h\nor 1d that gives at most that many buckets, aligned to UTC multiples of\nthe step. Every bucket in range is returned, empty ones as zeros. `bots`\ncounts the clicks that carry a bot name.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 60/min",
+        "operationId": "clickHistogram",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Start of the window, inclusive. ISO 8601, naive means UTC.",
+              "title": "From"
+            },
+            "description": "Start of the window, inclusive. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, exclusive. Defaults to now.",
+              "title": "To"
+            },
+            "description": "End of the window, exclusive. Defaults to now."
+          },
+          {
+            "name": "buckets",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 240,
+              "minimum": 10,
+              "description": "Target bucket count. The width is the smallest step that fits.",
+              "default": 60,
+              "title": "Buckets"
+            },
+            "description": "Target bucket count. The width is the smallest step that fits."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClickHistogramResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clicks/export": {
+      "get": {
+        "tags": [
+          "Clicks"
+        ],
+        "summary": "Export Your Clicks",
+        "description": "Download your clicks, newest first, as `format=csv` (default) or\n`format=json`. At most 50,000 rows; narrow the range with the same filters\nas `GET /clicks`, including `from` and `to`.\n\nColumns: `clicked_at`, `click_id`, `domain`, `short_code`, `url_id`,\n`country`, `city`, `browser`, `os`, `device`, `referrer`, `bot_name`,\n`utm_source`, `utm_medium`, `utm_campaign`, `variant_index`,\n`redirect_ms`. CSV leaves null cells empty and prefixes cells that start\nwith `=`, `+`, `-`, `@`, tab or carriage return with an apostrophe so\nspreadsheets do not run them as formulas. The visitor's IP is never\nincluded.\n\n**Authentication**: Dashboard session cookie. **Plan**: Pro.\n\n**Rate Limits**: 10/min",
+        "operationId": "exportClicks",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks on this link (its `_id`).",
+              "title": "Link"
+            },
+            "description": "Only clicks on this link (its `_id`)."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom domain. Empty matches clicks where it is null.",
+              "examples": [
+                "go.example.com"
+              ],
+              "title": "Domain"
+            },
+            "description": "Custom domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "short_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Short code or alias.",
+              "examples": [
+                "launch"
+              ],
+              "title": "Short Code"
+            },
+            "description": "Short code or alias."
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country name.",
+              "examples": [
+                "Germany"
+              ],
+              "title": "Country"
+            },
+            "description": "Country name."
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "City name.",
+              "examples": [
+                "Berlin"
+              ],
+              "title": "City"
+            },
+            "description": "City name."
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Browser name.",
+              "examples": [
+                "Chrome"
+              ],
+              "title": "Browser"
+            },
+            "description": "Browser name."
+          },
+          {
+            "name": "os",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operating system.",
+              "examples": [
+                "Windows"
+              ],
+              "title": "Os"
+            },
+            "description": "Operating system."
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null.",
+              "examples": [
+                "mobile"
+              ],
+              "title": "Device"
+            },
+            "description": "mobile, tablet, desktop or unknown. Empty matches clicks where it is null."
+          },
+          {
+            "name": "referrer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referrer domain. Empty matches clicks where it is null.",
+              "examples": [
+                "t.co"
+              ],
+              "title": "Referrer"
+            },
+            "description": "Referrer domain. Empty matches clicks where it is null."
+          },
+          {
+            "name": "bot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bot name. Empty matches clicks where it is null.",
+              "examples": [
+                "Googlebot"
+              ],
+              "title": "Bot"
+            },
+            "description": "Bot name. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_source` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Source"
+            },
+            "description": "`utm_source` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_medium` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Medium"
+            },
+            "description": "`utm_medium` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "utm_campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`utm_campaign` on the short link. Empty matches clicks where it is null.",
+              "title": "Utm Campaign"
+            },
+            "description": "`utm_campaign` on the short link. Empty matches clicks where it is null."
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A/B variant index (integer). Empty matches clicks where it is null.",
+              "examples": [
+                "0"
+              ],
+              "title": "Variant"
+            },
+            "description": "A/B variant index (integer). Empty matches clicks where it is null."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks at or after this time. ISO 8601, naive means UTC.",
+              "title": "From"
+            },
+            "description": "Only clicks at or after this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clicks before this time. ISO 8601, naive means UTC.",
+              "title": "To"
+            },
+            "description": "Only clicks before this time. ISO 8601, naive means UTC."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "csv",
+                "json"
+              ],
+              "type": "string",
+              "description": "File format of the export.",
+              "default": "csv",
+              "title": "Format"
+            },
+            "description": "File format of the export."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A `text/csv` or `application/json` attachment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/urls/claim": {
       "post": {
         "tags": [
@@ -12102,6 +13801,253 @@
         "title": "ClaimUrlsResponse",
         "description": "Response body for POST /api/v1/urls/claim.\n\nThe batch never hard-fails: every submitted item gets a result, in\nrequest order."
       },
+      "ClickHistogramResponse": {
+        "properties": {
+          "interval_seconds": {
+            "type": "integer",
+            "title": "Interval Seconds",
+            "description": "Bucket width in seconds."
+          },
+          "from": {
+            "type": "string",
+            "title": "From"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/HistogramBucket"
+            },
+            "type": "array",
+            "title": "Buckets",
+            "description": "Every bucket in the range, zeros included, oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "interval_seconds",
+          "from",
+          "to",
+          "buckets"
+        ],
+        "title": "ClickHistogramResponse"
+      },
+      "ClickHistoryResponse": {
+        "properties": {
+          "clicks": {
+            "items": {
+              "$ref": "#/components/schemas/ClickRow"
+            },
+            "type": "array",
+            "title": "Clicks"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as `before` to get the next older page. Null on the last page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clicks"
+        ],
+        "title": "ClickHistoryResponse"
+      },
+      "ClickRow": {
+        "properties": {
+          "click_id": {
+            "type": "string",
+            "title": "Click Id",
+            "examples": [
+              "3f2b9c1e5a7d4e8f9a0b1c2d3e4f5a6b"
+            ]
+          },
+          "clicked_at": {
+            "type": "string",
+            "title": "Clicked At"
+          },
+          "short_code": {
+            "type": "string",
+            "title": "Short Code",
+            "examples": [
+              "launch"
+            ]
+          },
+          "url_id": {
+            "type": "string",
+            "title": "Url Id",
+            "examples": [
+              "665f0c2f9e7a4b1d2c3d4e5f"
+            ]
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain",
+            "description": "Custom domain, null for the default one."
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "examples": [
+              "Germany"
+            ]
+          },
+          "city": {
+            "type": "string",
+            "title": "City",
+            "examples": [
+              "Berlin"
+            ]
+          },
+          "browser": {
+            "type": "string",
+            "title": "Browser",
+            "examples": [
+              "Chrome"
+            ]
+          },
+          "os": {
+            "type": "string",
+            "title": "Os",
+            "examples": [
+              "Windows"
+            ]
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device",
+            "description": "mobile, tablet, desktop or unknown."
+          },
+          "referrer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referrer",
+            "examples": [
+              "t.co"
+            ]
+          },
+          "bot_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Name"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "variant_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Index"
+          },
+          "redirect_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Ms",
+            "description": "Milliseconds the redirect took to answer."
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination",
+            "description": "Final URL the visitor was redirected to. Null for older clicks."
+          }
+        },
+        "type": "object",
+        "required": [
+          "click_id",
+          "clicked_at",
+          "short_code",
+          "url_id",
+          "country",
+          "city",
+          "browser",
+          "os"
+        ],
+        "title": "ClickRow"
+      },
       "ComputedMetrics": {
         "properties": {
           "unique_click_rate": {
@@ -13804,6 +15750,32 @@
         ],
         "title": "HealthResponse",
         "description": "Response body for GET /health."
+      },
+      "HistogramBucket": {
+        "properties": {
+          "t": {
+            "type": "string",
+            "title": "T",
+            "description": "Bucket start, aligned to the interval in UTC."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Clicks in the bucket."
+          },
+          "bots": {
+            "type": "integer",
+            "title": "Bots",
+            "description": "Of those, clicks from bots."
+          }
+        },
+        "type": "object",
+        "required": [
+          "t",
+          "total",
+          "bots"
+        ],
+        "title": "HistogramBucket"
       },
       "InvoiceDownloadResponse": {
         "properties": {

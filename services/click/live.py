@@ -127,7 +127,16 @@ class LiveClickConsumer:
         cached = self._present.get(owner_id)
         if cached is not None and cached[1] > now:
             return cached[0]
-        present = bool(await self._redis.exists(presence_key(owner_id)))
+        try:
+            present = bool(await self._redis.exists(presence_key(owner_id)))
+        except Exception as exc:
+            log.warning(
+                "live_presence_check_failed",
+                owner_id=owner_id,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            present = False
         if len(self._present) >= _PRESENCE_CACHE_MAX:
             self._present.clear()
         self._present[owner_id] = (present, now + _PRESENCE_CACHE_SECONDS)

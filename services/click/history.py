@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
 from bson import ObjectId
+from bson.errors import InvalidId
 
 from errors import ValidationError
 from repositories.click_repository import ClickRepository
@@ -71,7 +72,14 @@ def decode_cursor(cursor: str) -> tuple[datetime, ObjectId]:
         millis, _, oid = base64.urlsafe_b64decode(padded).decode().partition(":")
         at = datetime.fromtimestamp(int(millis) / 1000, tz=timezone.utc)
         return at, ObjectId(oid)
-    except (ValueError, binascii.Error, UnicodeDecodeError, OverflowError, OSError):
+    except (
+        ValueError,
+        InvalidId,
+        binascii.Error,
+        UnicodeDecodeError,
+        OverflowError,
+        OSError,
+    ):
         raise ValidationError("Invalid cursor", field="before") from None
 
 

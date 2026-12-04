@@ -35,7 +35,7 @@ UNITS = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}
 class AggCollection(FakeCollection):
     """Runs the one pipeline shape the histogram sends: $match then $group."""
 
-    async def aggregate(self, pipeline):
+    async def aggregate(self, pipeline, **kwargs):
         match, group = pipeline[0]["$match"], pipeline[1]["$group"]
         trunc = group["_id"]["$dateTrunc"]
         width = UNITS[trunc["unit"]] * trunc["binSize"]

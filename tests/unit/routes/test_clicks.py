@@ -453,3 +453,51 @@ class TestStreamRoute:
     def test_over_the_cap_is_429(self, make_client):
         stream = _Stream(error=RateLimitError("At most 5 live streams"))
         assert make_client(stream=stream).get("/api/v1/clicks/live").status_code == 429
+
+    def test_history_defaults_since_to_retention_window(self, make_client):
+        history = AsyncMock()
+        history.page.return_value = SimpleNamespace(
+            model_dump=lambda **_: {}, clicks=[], next_cursor=None
+        )
+        client = make_client(history=history)
+
+        resp = client.get("/api/v1/clicks")
+
+        assert resp.status_code == 200
+        assert history.page.await_args.kwargs["since"] is not None
+
+    def test_recheck_closes_stream_when_jwt_expires(self, make_client):
+        import time
+
+        stream = _Stream([": connected\n\n"])
+        seen: dict[str, object] = {}
+
+        async def spy(filters=None, recheck=None, **kw):
+            seen["reason"] = await recheck() if recheck else None
+            yield ": connected\n\n"
+
+        stream.session.events = spy
+        expired_user = CurrentUser(
+            user_id=OWNER, email_verified=True, token_exp=time.time() - 10
+        )
+        client = make_client(stream=stream)
+        client.app.dependency_overrides[require_jwt] = lambda: expired_user
+        resp = client.get("/api/v1/clicks/live")
+
+        assert resp.status_code == 200
+        assert seen["reason"] == "unauthorized"
+
+    def test_cursor_with_invalid_object_id_returns_400(self, make_client):
+        import base64
+
+        bad_cursor = (
+            base64.urlsafe_b64encode(b"0:not-an-object-id").decode().rstrip("=")
+        )
+        resp = make_client().get("/api/v1/clicks", params={"before": bad_cursor})
+        assert resp.status_code == 400
+
+    def test_variant_overflow_is_rejected_with_422(self, make_client):
+        resp = make_client().get(
+            "/api/v1/clicks", params={"variant": "9223372036854775808"}
+        )
+        assert resp.status_code == 422

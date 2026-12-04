@@ -82,8 +82,11 @@ class ClickFilters(RequestBase):
             value = getattr(self, name)
             if value == "" and name not in _NULLABLE:
                 raise ValueError(f"{name} cannot be empty")
-        if self.variant and not (self.variant.isascii() and self.variant.isdigit()):
-            raise ValueError("variant must be a non-negative integer")
+        if self.variant:
+            if not (self.variant.isascii() and self.variant.isdigit()):
+                raise ValueError("variant must be a non-negative integer")
+            if int(self.variant) > 2_147_483_647:
+                raise ValueError("variant is out of range")
         return self
 
     def _criteria(self) -> dict[str, tuple[str, str, Any]]:

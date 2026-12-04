@@ -79,8 +79,10 @@ class LiveClickStream:
                 log.warning("live_slot_release_failed", error=str(exc))
 
     async def _touch(self, owner_id: str, slot: str) -> None:
+        key = slots_key(owner_id)
         await self._redis.set(presence_key(owner_id), "1", ex=PRESENCE_TTL_SECONDS)
-        await self._redis.zadd(slots_key(owner_id), {slot: time.time()})
+        await self._redis.zadd(key, {slot: time.time()})
+        await self._redis.expire(key, _SLOT_STALE_SECONDS * 2)
 
     async def open(self, owner_id: str, last_event_id: str | None) -> _Session:
         """Claims a stream slot and marks the owner present, or raises 429.

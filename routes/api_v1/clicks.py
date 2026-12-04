@@ -11,7 +11,8 @@ authenticates by cookie like the rest of the dashboard.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
@@ -39,6 +40,7 @@ from schemas.dto.responses.clicks import ClickHistogramResponse, ClickHistoryRes
 from schemas.models.user import UserStatus
 from services.click.export import csv_stream, json_stream
 from services.feature_flag_service import LIVE_CLICK_STREAM_FLAG
+from services.features.catalog import UNLIMITED
 
 router = APIRouter(tags=["Clicks"])
 
@@ -97,6 +99,8 @@ async def stream_clicks_v1(
     session = await live.open(str(user.user_id), request.headers.get("last-event-id"))
 
     async def recheck() -> str | None:
+        if user.token_exp is not None and time.time() >= user.token_exp:
+            return "unauthorized"
         doc = await user_repo.find_by_id(user.user_id)
         if doc is None or doc.status is not UserStatus.ACTIVE:
             return "unauthorized"
@@ -151,12 +155,13 @@ async def list_clicks_v1(
     """
     await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
     _check_link(query)
+    since = _bounded_since(query.from_, entitlements.limit("analytics_window_days"))
     return await history.page(
         user.user_id,
         limit=query.limit,
         before=query.before,
         filters=query,
-        since=query.from_,
+        since=since,
         until=query.to,
     )
 
@@ -192,11 +197,11 @@ async def click_histogram_v1(
     """
     await flag_svc.require(LIVE_CLICK_STREAM_FLAG, user, entitlements=entitlements)
     _check_link(query)
-    assert query.to is not None
+    until = query.to or datetime.now(timezone.utc)
     return await history.histogram(
         user.user_id,
         since=query.from_,
-        until=query.to,
+        until=until,
         buckets=query.buckets,
         filters=query,
     )
@@ -265,3 +270,12 @@ async def export_clicks_v1(
 def _check_link(filters: ClickFilters) -> None:
     if filters.link is not None:
         parse_object_id(filters.link, message=_BAD_LINK)
+
+
+def _bounded_since(since: datetime | None, window_days: int) -> datetime | None:
+    if window_days == UNLIMITED:
+        return since
+    earliest = datetime.now(timezone.utc) - timedelta(days=window_days)
+    if since is None or since < earliest:
+        return earliest
+    return since

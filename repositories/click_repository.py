@@ -110,6 +110,7 @@ class ClickRepository(BaseRepository[None]):
         until: datetime,
         unit: str,
         bin_size: int,
+        max_time_ms: int = 10_000,
     ) -> list[dict[str, Any]]:
         """Click and bot counts per `$dateTrunc` bucket, grouped in Mongo."""
         bot = {"$ne": [{"$ifNull": ["$bot_name", None]}, None]}
@@ -129,7 +130,8 @@ class ClickRepository(BaseRepository[None]):
                         "bots": {"$sum": {"$cond": [bot, 1, 0]}},
                     }
                 },
-            ]
+            ],
+            max_time_ms=max_time_ms,
         )
 
     async def find_page(
@@ -141,6 +143,7 @@ class ClickRepository(BaseRepository[None]):
         filters: ClickFilters | None = None,
         since: datetime | None = None,
         until: datetime | None = None,
+        max_time_ms: int = 10_000,
     ) -> list[ClickDoc]:
         """Newest first, strictly older than the ``(clicked_at, _id)`` cursor."""
         query = self._owner_query(owner_id, filters, since, until)
@@ -155,6 +158,7 @@ class ClickRepository(BaseRepository[None]):
                 self._col.find(query)
                 .sort([("clicked_at", -1), ("_id", -1)])
                 .limit(limit)
+                .max_time_ms(max_time_ms)
             )
             return [ClickDoc.from_mongo(d) for d in await cursor.to_list(length=limit)]
         except PyMongoError as exc:
