@@ -2,7 +2,7 @@
 App-level infrastructure dependency providers.
 
 Thin wrappers that pull singletons off app.state — set up during lifespan
-in app.py. These are the base-level deps that auth and service deps build on.
+in factory.py. These are the base-level deps that auth and service deps build on.
 """
 
 from __future__ import annotations

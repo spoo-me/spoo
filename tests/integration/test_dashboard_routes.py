@@ -29,7 +29,7 @@ from app.routes.dashboard_routes import router as dashboard_router
 from app.services.profile_picture_service import ProfilePictureService
 
 _STATIC_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static"
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "static"
 )
 
 _TEST_USER = CurrentUser(user_id=ObjectId(), email_verified=True)

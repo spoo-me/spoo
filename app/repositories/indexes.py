@@ -1,7 +1,7 @@
 """MongoDB index + collection setup. Idempotent.
 
 Data migrations live under ``infrastructure/bootstrap/`` and must run before
-this — see lifespan ordering in app.py.
+this — see lifespan ordering in factory.py.
 """
 
 from __future__ import annotations
@@ -140,7 +140,9 @@ async def ensure_indexes(
             timeseries={
                 "timeField": "clicked_at",
                 "metaField": "meta",
-                "granularity": "seconds",
+                # "hours" matches prod (collMod'd from "seconds"): sparse
+                # per-link series need the 30-day bucket span to pack.
+                "granularity": "hours",
             },
         )
     except (CollectionInvalid, OperationFailure) as e:

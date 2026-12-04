@@ -179,7 +179,7 @@ def _app_factory():
         app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
         register_error_handlers(app)
 
-        static_dir = os.path.join(_PROJECT_ROOT, "static")
+        static_dir = os.path.join(_PROJECT_ROOT, "app", "static")
         if os.path.isdir(static_dir):
             app.mount("/static", StaticFiles(directory=static_dir), name="static")
 

@@ -149,7 +149,7 @@ def init_oauth(settings: Any) -> tuple[OAuth | None, dict[str, Any]]:
 
 # How long a login/link flow may stay in flight. Long enough for a provider
 # consent screen (account picker, password, 2FA), short enough that the CSRF
-# state is not a durable credential. app.py reuses this as the lifetime of the
+# state is not a durable credential. factory.py reuses this as the lifetime of the
 # session cookie Authlib keeps its half of the state in, so the two halves of
 # the flow expire together.
 OAUTH_STATE_TTL_SECONDS = 600

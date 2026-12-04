@@ -1,5 +1,5 @@
 """
-Auth routes package — combines sub-routers into a single router for app.py.
+Auth routes package — combines sub-routers into a single router for factory.py.
 """
 
 from fastapi import APIRouter

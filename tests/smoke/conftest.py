@@ -73,7 +73,7 @@ def _build_smoke_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Middleware (same order as app.py)
+    # Middleware (same order as factory.py)
     app.add_middleware(
         SessionMiddleware, secret_key=settings.secret_key or "test-secret"
     )
@@ -89,12 +89,12 @@ def _build_smoke_app() -> FastAPI:
 
     # Static files
     _static_dir = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static"
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "static"
     )
     if os.path.isdir(_static_dir):
         app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 
-    # All routers (same order as app.py)
+    # All routers (same order as factory.py)
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(oauth_router)

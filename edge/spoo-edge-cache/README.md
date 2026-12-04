@@ -2,7 +2,7 @@
 
 Pure-reader Cloudflare Worker: serves hot short-URL redirects straight
 from KV at the PoP. Origin decides *what* gets cached (promotion via the
-hotness consumer — `services/edge_cache.py`); this
+hotness consumer — `app/services/edge_cache/`); this
 Worker only reads. Miss, excluded path, unknown entry type, or any
 internal error → passthrough to origin, byte-identical to having no
 Worker at all. Design doc: `thoughts/cf-edge-cache-v2.md` (spoo-latest).
@@ -75,7 +75,7 @@ the queue is simulated locally and `ORIGIN_OVERRIDE` redirects the POST.
 
 The real promotion action can write into wrangler dev's local KV via the
 Explorer API (`EDGE_CACHE_API_BASE` override). Hot URLs then promote
-automatically during local load tests — see `docker-compose.edge-dev.yml`
+automatically during local load tests — see `deploy/docker-compose.edge-dev.yml`
 at the repo root for the three-step setup. Requires
 `127.0.0.1 spoo.local` in `/etc/hosts` (the local system domain) so the
 Worker computes the same `cache:spoo.local:{code}` keys the promotion

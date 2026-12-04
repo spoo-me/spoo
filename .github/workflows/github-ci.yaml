@@ -3,16 +3,15 @@ name: Check Code Formatting
 on:
   push:
     branches:
-      - '*'
-    paths-ignore:
-      - '**/*.md'
-      - '**/*.rst'
-  pull_request:
-    branches:
       - '**'
     paths-ignore:
       - '**/*.md'
       - '**/*.rst'
+  # No paths filter on PRs: check_formatting is required by branch
+  # protection, and a workflow that never reports leaves docs PRs stuck.
+  pull_request:
+    branches:
+      - '**'
   workflow_dispatch:
 
 jobs:

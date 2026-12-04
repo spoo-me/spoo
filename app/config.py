@@ -12,11 +12,14 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from functools import cached_property
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_GEOIP_DIR = Path(__file__).resolve().parent / "data" / "geoip"
 
 
 class DatabaseSettings(BaseSettings):
@@ -787,8 +790,8 @@ class AppSettings(BaseSettings):
     max_content_length: int = 1_048_576
 
     # GeoIP database paths (configurable for self-hosters)
-    geoip_country_db: str = "misc/GeoLite2-Country.mmdb"
-    geoip_city_db: str = "misc/GeoLite2-City.mmdb"
+    geoip_country_db: str = str(_GEOIP_DIR / "GeoLite2-Country.mmdb")
+    geoip_city_db: str = str(_GEOIP_DIR / "GeoLite2-City.mmdb")
 
     # GitHub repository (owner/repo) — used for star count + outbound links
     github_repo: str = "spoo-me/spoo"

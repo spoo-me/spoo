@@ -13655,7 +13655,7 @@
           "price": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/schemas__dto__responses__billing__PriceBlock"
+                "$ref": "#/components/schemas/app__schemas__dto__responses__billing__PriceBlock"
               },
               {
                 "type": "null"
@@ -16134,10 +16134,10 @@
       "FoundingBlock": {
         "properties": {
           "monthly": {
-            "$ref": "#/components/schemas/schemas__dto__responses__entitlements__PriceBlock"
+            "$ref": "#/components/schemas/app__schemas__dto__responses__entitlements__PriceBlock"
           },
           "year": {
-            "$ref": "#/components/schemas/schemas__dto__responses__entitlements__PriceBlock"
+            "$ref": "#/components/schemas/app__schemas__dto__responses__entitlements__PriceBlock"
           },
           "seats_total": {
             "type": "integer",
@@ -17299,7 +17299,7 @@
           },
           "prices": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/schemas__dto__responses__entitlements__PriceBlock"
+              "$ref": "#/components/schemas/app__schemas__dto__responses__entitlements__PriceBlock"
             },
             "type": "object",
             "title": "Prices",
@@ -20850,7 +20850,7 @@
         ],
         "title": "WebhookStatus"
       },
-      "schemas__dto__responses__billing__PriceBlock": {
+      "app__schemas__dto__responses__billing__PriceBlock": {
         "properties": {
           "amount": {
             "type": "integer",
@@ -20884,7 +20884,7 @@
         ],
         "title": "PriceBlock"
       },
-      "schemas__dto__responses__entitlements__PriceBlock": {
+      "app__schemas__dto__responses__entitlements__PriceBlock": {
         "properties": {
           "amount": {
             "type": "integer",

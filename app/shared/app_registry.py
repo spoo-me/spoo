@@ -17,9 +17,9 @@ from app.schemas.models.app import AppEntry, AppStatus
 
 log = get_logger(__name__)
 
-_PROJECT_ROOT = Path(__file__).parent.parent
-_APPS_YAML = _PROJECT_ROOT / "config" / "apps.yaml"
-_STATIC_APPS_DIR = _PROJECT_ROOT / "static" / "images" / "apps"
+_PACKAGE_DIR = Path(__file__).parent.parent
+_APPS_YAML = _PACKAGE_DIR / "data" / "apps.yaml"
+_STATIC_APPS_DIR = _PACKAGE_DIR / "static" / "images" / "apps"
 
 
 def load_app_registry(config_path: Path | None = None) -> dict[str, AppEntry]:

@@ -37,7 +37,7 @@ from app.middleware.error_handler import register_error_handlers
 from app.middleware.rate_limiter import limiter
 
 _STATIC_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static"
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "static"
 )
 
 # ── Test routers with controlled error triggers ─────────────────────────────

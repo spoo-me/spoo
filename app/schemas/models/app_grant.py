@@ -18,7 +18,7 @@ class AppGrantDoc(MongoBaseModel):
     """Document model for the `app-grants` collection."""
 
     user_id: PyObjectId
-    app_id: str  # matches key in config/apps.yaml
+    app_id: str  # matches key in data/apps.yaml
     granted_at: datetime
     last_used_at: datetime | None = None
     revoked_at: datetime | None = None  # soft delete

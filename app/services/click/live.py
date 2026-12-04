@@ -175,3 +175,8 @@ class LiveFanoutClickSink:
     async def emit(self, event: ClickEvent) -> None:
         await self._inner.emit(event)
         await self._consumer.publish(event)
+
+    async def emit_many(self, events: list[ClickEvent]) -> None:
+        await self._inner.emit_many(events)
+        for event in events:
+            await self._consumer.publish(event)

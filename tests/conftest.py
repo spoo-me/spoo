@@ -33,7 +33,7 @@ from app.services.entitlements import for_plan
 from app.services.features.catalog import Plan
 
 _STATIC_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static"
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static"
 )
 
 

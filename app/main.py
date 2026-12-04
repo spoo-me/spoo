@@ -2,7 +2,7 @@
 FastAPI application entry point.
 
 Run with:
-    uvicorn main:app --reload --no-access-log
+    uvicorn app.main:app --reload --no-access-log
 """
 
 import logging
