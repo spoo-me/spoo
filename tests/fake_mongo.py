@@ -25,6 +25,20 @@ def _get(doc: dict, path: str) -> Any:
     return cur
 
 
+def _get_values(doc: Any, parts: list[str]) -> list[Any]:
+    if not parts:
+        return [doc]
+    head, *rest = parts
+    if isinstance(doc, list):
+        out: list[Any] = []
+        for item in doc:
+            out.extend(_get_values(item, parts))
+        return out
+    if isinstance(doc, dict) and head in doc:
+        return _get_values(doc[head], rest)
+    return []
+
+
 def _match_value(actual: Any, expected: Any) -> bool:
     if isinstance(expected, dict) and any(k.startswith("$") for k in expected):
         for op, arg in expected.items():
@@ -69,7 +83,11 @@ def _matches(doc: dict, query: dict) -> bool:
             if not all(_matches(doc, q) for q in expected):
                 return False
             continue
-        if not _match_value(_get(doc, key), expected):
+        values = _get_values(doc, key.split("."))
+        if not values:
+            if not _match_value(None, expected):
+                return False
+        elif not any(_match_value(v, expected) for v in values):
             return False
     return True
 
