@@ -9013,6 +9013,539 @@
         }
       }
     },
+    "/api/v1/billing/summary": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Billing Summary",
+        "description": "The plan's price, next payment, payment method, scheduled cancellation\nand refund window, read from the billing provider.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "getBillingSummary",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/invoices": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "List Invoices",
+        "description": "Up to 50 payments for the account, newest first.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "listInvoices",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/invoices/{invoice_id}/download": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Download Invoice",
+        "description": "A temporary link to the invoice PDF. 404 unless the payment belongs to\nthis account.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "downloadInvoice",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDownloadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/cancel": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Cancel at Period End",
+        "description": "Schedule the monthly subscription to end with the current billing\nperiod. Pro stays until then. 409 `not_cancellable` for yearly plans, no\nsubscription, or a cancellation already scheduled.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "cancelSubscription",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/resume": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Undo Scheduled Cancellation",
+        "description": "Keep the monthly subscription. 409 `nothing_to_resume` when no\ncancellation is scheduled.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "resumeSubscription",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/refund-request": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Request a Refund",
+        "description": "Send a refund request to support. 409 `refund_window_closed` when the\nlast payment is older than 14 days or already refunded.\n\n**Authentication**: Required (interactive session).",
+        "operationId": "requestRefund",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request \u2014 invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized \u2014 missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden \u2014 insufficient permissions or scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict \u2014 resource already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/preview/{short_code}": {
       "get": {
         "tags": [
@@ -10917,6 +11450,106 @@
         ],
         "title": "AvailablePicturesResponse"
       },
+      "BillingSummaryResponse": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "recurring",
+                  "prepaid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "Null without a subscription"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Same values as `plan.status` on /me/entitlements"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/schemas__dto__responses__billing__PriceBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextPaymentBlock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recurring only; null when a cancellation is scheduled"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancel_scheduled_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Scheduled For"
+          },
+          "update_payment_method_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Payment Method Url",
+            "description": "Hosted page to change the card; recurring only"
+          },
+          "refund_eligible_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Eligible Until",
+            "description": "End of the 14 day refund window; null when closed or refunded"
+          }
+        },
+        "type": "object",
+        "title": "BillingSummaryResponse"
+      },
       "BulkDeleteUrlsRequest": {
         "properties": {
           "ids": {
@@ -11273,6 +11906,19 @@
         ],
         "title": "BulkUrlResultRow",
         "description": "Per-item verdict.\n\n``error_code`` reuses the API's error-code slugs so clients share\none mapping with the single-item routes: ``not_found`` (no such URL\nin your account \u2014 someone else's id answers the same, deliberately),\n``forbidden`` (blocked link), ``conflict``, ``validation_error``,\nplus ``internal`` (unexpected per-item failure, logged server-side)\nand ``not_attempted`` (processing aborted before this item).\n``error`` is display-safe but not stable; ``error_code`` is the key\nto branch on."
+      },
+      "CancelResponse": {
+        "properties": {
+          "cancel_scheduled_for": {
+            "type": "string",
+            "title": "Cancel Scheduled For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cancel_scheduled_for"
+        ],
+        "title": "CancelResponse"
       },
       "ChainHop": {
         "properties": {
@@ -12815,6 +13461,11 @@
         "title": "EmojiSetResponse",
         "description": "The accepted emoji catalogue and its policy caps.\n\nEmoji values are RAW characters in canonical form (no ``U+FE0F``). Each\ncarries its canonical Unicode category (``g``) and the array is ordered by\ncanonical group and within-group order, so a picker can render category\ntabs and open on Smileys rather than symbols."
       },
+      "EmptyResponse": {
+        "properties": {},
+        "type": "object",
+        "title": "EmptyResponse"
+      },
       "EntitlementsResponse": {
         "properties": {
           "version": {
@@ -13047,10 +13698,10 @@
       "FoundingBlock": {
         "properties": {
           "monthly": {
-            "$ref": "#/components/schemas/PriceBlock"
+            "$ref": "#/components/schemas/schemas__dto__responses__entitlements__PriceBlock"
           },
           "year": {
-            "$ref": "#/components/schemas/PriceBlock"
+            "$ref": "#/components/schemas/schemas__dto__responses__entitlements__PriceBlock"
           },
           "seats_total": {
             "type": "integer",
@@ -13153,6 +13804,93 @@
         ],
         "title": "HealthResponse",
         "description": "Response body for GET /health."
+      },
+      "InvoiceDownloadResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Temporary link to the invoice PDF"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "InvoiceDownloadResponse"
+      },
+      "InvoiceItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Minor units",
+            "examples": [
+              900
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "refunded",
+              "pending",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "currency",
+          "status",
+          "description"
+        ],
+        "title": "InvoiceItem"
+      },
+      "InvoiceListResponse": {
+        "properties": {
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceItem"
+            },
+            "type": "array",
+            "title": "Invoices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoices"
+        ],
+        "title": "InvoiceListResponse"
       },
       "LayoutResponse": {
         "properties": {
@@ -13703,6 +14441,35 @@
         "title": "MetadataResponse",
         "description": "Parsed meta tags of a destination page.\n\n``title``/``description``/``image``/``color``/``site_name`` are the\nnormalized best-picks (og \u2192 twitter \u2192 html fallbacks) ready to prefill\na link's ``meta_tags``; ``og``/``twitter`` carry the raw families."
       },
+      "NextPaymentBlock": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "examples": [
+              900
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency",
+          "date"
+        ],
+        "title": "NextPaymentBlock"
+      },
       "OAuthProvider": {
         "type": "string",
         "enum": [
@@ -13933,6 +14700,32 @@
         ],
         "title": "OverLimitBlock"
       },
+      "PaymentMethodBlock": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "card",
+              "paypal",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "examples": [
+              "Visa ending 4242"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "PaymentMethodBlock"
+      },
       "PlanBlock": {
         "properties": {
           "name": {
@@ -13969,6 +14762,17 @@
             ],
             "title": "Until",
             "description": "Term end, or the grace end while in grace; null when nothing ends"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "recurring is a monthly subscription, prepaid is a one-time year; null without a subscription"
           },
           "founding": {
             "type": "boolean",
@@ -14033,7 +14837,7 @@
           },
           "prices": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/PriceBlock"
+              "$ref": "#/components/schemas/schemas__dto__responses__entitlements__PriceBlock"
             },
             "type": "object",
             "title": "Prices",
@@ -14170,31 +14974,6 @@
         ],
         "title": "PreviewVariantDestination",
         "description": "One A/B variant destination with its traffic share in percent."
-      },
-      "PriceBlock": {
-        "properties": {
-          "amount": {
-            "type": "integer",
-            "title": "Amount",
-            "description": "Whole units",
-            "examples": [
-              15
-            ]
-          },
-          "currency": {
-            "type": "string",
-            "title": "Currency",
-            "examples": [
-              "USD"
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "amount",
-          "currency"
-        ],
-        "title": "PriceBlock"
       },
       "ProfilePictureMessageResponse": {
         "properties": {
@@ -14539,6 +15318,25 @@
         ],
         "title": "RefreshResponse",
         "description": "Response body for POST /auth/refresh (200)."
+      },
+      "RefundRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why the customer is asking"
+          }
+        },
+        "type": "object",
+        "title": "RefundRequest"
       },
       "RegisterRequest": {
         "properties": {
@@ -15150,6 +15948,14 @@
         "type": "object",
         "title": "StatsTimeRange",
         "description": "Time range metadata inside StatsResponse."
+      },
+      "SubscriptionKind": {
+        "type": "string",
+        "enum": [
+          "recurring",
+          "prepaid"
+        ],
+        "title": "SubscriptionKind"
       },
       "TagColor": {
         "type": "string",
@@ -17342,6 +18148,65 @@
           "disabled"
         ],
         "title": "WebhookStatus"
+      },
+      "schemas__dto__responses__billing__PriceBlock": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Minor units, after any discount",
+            "examples": [
+              900
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Interval"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency",
+          "interval"
+        ],
+        "title": "PriceBlock"
+      },
+      "schemas__dto__responses__entitlements__PriceBlock": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Whole units",
+            "examples": [
+              15
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "USD"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "PriceBlock"
       }
     },
     "securitySchemes": {
