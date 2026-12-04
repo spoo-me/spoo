@@ -24,6 +24,7 @@ _COLLECTIONS = (
     "api-keys",
     "page-layouts",
     "blocked-urls",
+    "blocked_image_hashes",
     "app-grants",
     "feature_flags",
     "custom_domains",

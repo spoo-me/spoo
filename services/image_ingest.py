@@ -16,9 +16,10 @@ import hashlib
 import hmac
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from errors import ValidationError
+from infrastructure.logging import get_logger
 from schemas.models.base import ANONYMOUS_OWNER_ID
 from shared.image_sniff import MIME, ImageInfo, sniff_image
 
@@ -26,6 +27,39 @@ if TYPE_CHECKING:
     from bson import ObjectId
 
     from repositories.user_repository import UserRepository
+
+log = get_logger(__name__)
+
+
+class ImageHashBlocklist(Protocol):
+    async def is_blocked(self, sha256: str) -> bool: ...
+
+
+async def reject_if_image_blocked(
+    data: bytes,
+    *,
+    blocklist: ImageHashBlocklist | None,
+    field: str,
+    owner_id: ObjectId | None = None,
+) -> str:
+    """Hash *data* with SHA-256 and raise ValidationError if banned.
+
+    Blocks exact byte-for-byte re-uploads only; perceptual CSAM detection is
+    enforced at the edge by Cloudflare's CSAM Scanning Tool. Returns the
+    lowercase hex SHA-256 digest so callers reuse it as the content-addressed
+    storage key without hashing twice.
+    """
+    digest = hashlib.sha256(data).hexdigest()
+    if blocklist is not None and await blocklist.is_blocked(digest):
+        log.warning(
+            "blocked_image_upload_rejected",
+            sha256=digest,
+            field=field,
+            owner_id=str(owner_id) if owner_id is not None else None,
+        )
+        raise ValidationError("This image cannot be uploaded", field=field)
+    return digest
+
 
 _DATA_URI_RE = re.compile(
     r"^data:image/(?P<fmt>png|jpeg|webp);base64,(?P<b64>[A-Za-z0-9+/=]+)$"

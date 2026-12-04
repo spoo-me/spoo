@@ -8,6 +8,7 @@ shared CRUD helpers.
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
@@ -982,3 +983,101 @@ class UrlRepository(BaseRepository[UrlV2Doc]):
     async def count_by_query(self, query: dict) -> int:
         """Count documents matching query."""
         return await self._count(query)
+
+    async def find_by_image_url(
+        self, image_url: str | None = None, *, sha256: str | None = None
+    ) -> list[UrlV2Doc]:
+        """Return every link referencing *image_url* or *sha256* in meta_tags or qr_style."""
+        clauses: list[dict] = []
+        if image_url:
+            clauses.append({"meta_tags.image": image_url})
+            clauses.append({"qr_style.logo_url": image_url})
+        if sha256:
+            pattern = f"/{re.escape(sha256.lower())}(?:\\.[a-z0-9]+)?$"
+            clauses.append({"meta_tags.image": {"$regex": pattern, "$options": "i"}})
+            clauses.append({"qr_style.logo_url": {"$regex": pattern, "$options": "i"}})
+        if not clauses:
+            return []
+        try:
+            cursor = self._col.find({"$or": clauses})
+            docs = await cursor.to_list(length=None)
+            return [UrlV2Doc.from_mongo(d) for d in docs]  # type: ignore[misc]
+        except PyMongoError as exc:
+            log.error(
+                "repo_find_by_image_url_failed",
+                collection=self._collection_name,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise
+
+    async def remediate_image_url(
+        self,
+        image_url: str | None = None,
+        *,
+        sha256: str | None = None,
+        block_links: bool = True,
+        reason: str = "csam_image",
+    ) -> int:
+        """Strip matching image references from meta_tags and qr_style, optionally blocking links."""
+        meta_clauses: list[dict] = []
+        qr_clauses: list[dict] = []
+        if image_url:
+            meta_clauses.append({"meta_tags.image": image_url})
+            qr_clauses.append({"qr_style.logo_url": image_url})
+        if sha256:
+            pattern = f"/{re.escape(sha256.lower())}(?:\\.[a-z0-9]+)?$"
+            meta_clauses.append(
+                {"meta_tags.image": {"$regex": pattern, "$options": "i"}}
+            )
+            qr_clauses.append(
+                {"qr_style.logo_url": {"$regex": pattern, "$options": "i"}}
+            )
+        if not meta_clauses:
+            return 0
+        now = datetime.now(timezone.utc)
+        block_fields: dict = (
+            {
+                "status": UrlStatus.BLOCKED.value,
+                "blocked_at": now,
+                "blocked_reason": reason,
+            }
+            if block_links
+            else {}
+        )
+        meta_query = (
+            meta_clauses[0] if len(meta_clauses) == 1 else {"$or": meta_clauses}
+        )
+        qr_query = qr_clauses[0] if len(qr_clauses) == 1 else {"$or": qr_clauses}
+        try:
+            r_meta = await self._col.update_many(
+                meta_query,
+                {
+                    "$set": {
+                        "meta_tags.image": None,
+                        "meta_tags.image_meta": None,
+                        "updated_at": now,
+                        **block_fields,
+                    }
+                },
+            )
+            r_qr = await self._col.update_many(
+                qr_query,
+                {
+                    "$set": {
+                        "qr_style.logo_url": None,
+                        "qr_style.logo": "none",
+                        "updated_at": now,
+                        **block_fields,
+                    }
+                },
+            )
+            return int(r_meta.modified_count + r_qr.modified_count)
+        except PyMongoError as exc:
+            log.error(
+                "repo_remediate_image_url_failed",
+                collection=self._collection_name,
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+            raise

@@ -6,14 +6,15 @@ og:images (services.image_ingest), under qr-logos/{prefix}/.
 
 from __future__ import annotations
 
-import hashlib
 from typing import TYPE_CHECKING
 
 from errors import NotFoundError, ValidationError
 from infrastructure.logging import get_logger
 from schemas.models.qr_style import QrLogoDoc
 from services.image_ingest import (
+    ImageHashBlocklist,
     decode_image_data_uri,
+    reject_if_image_blocked,
     resolve_owner_prefix,
     split_image_data_uri,
 )
@@ -38,11 +39,13 @@ class QrLogoService:
         r2_storage: R2StorageClient | None = None,
         upload_max_bytes: int = 512_000,
         key_secret: str = "",
+        blocked_image_hashes: ImageHashBlocklist | None = None,
     ) -> None:
         self._user_repo = user_repo
         self._r2_storage = r2_storage
         self._upload_max_bytes = upload_max_bytes
         self._key_secret = key_secret
+        self._blocked_image_hashes = blocked_image_hashes
 
     async def list(self, user_id: ObjectId) -> list[QrLogoDoc]:
         user = await self._user_repo.find_by_id(user_id)
@@ -66,7 +69,12 @@ class QrLogoService:
         decoded = decode_image_data_uri(
             fmt, b64, max_bytes=self._upload_max_bytes, field="image"
         )
-        digest = hashlib.sha256(decoded.data).hexdigest()
+        digest = await reject_if_image_blocked(
+            decoded.data,
+            blocklist=self._blocked_image_hashes,
+            field="image",
+            owner_id=user_id,
+        )
         existing = next((logo for logo in logos if logo.id == digest), None)
         if existing is not None:
             return existing

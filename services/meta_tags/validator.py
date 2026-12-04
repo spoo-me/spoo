@@ -18,6 +18,7 @@ worker is never clobbered.
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +39,7 @@ if TYPE_CHECKING:
     from infrastructure.cache.url_cache import UrlCache
     from repositories.url_repository import UrlRepository
     from services.edge_cache.og_writethrough import OgEdgeWritethrough
+    from services.image_ingest import ImageHashBlocklist
 
 log = get_logger(__name__)
 
@@ -53,6 +55,7 @@ class MetaImageValidator:
         max_bytes: int = 1_048_576,
         max_redirects: int = 3,
         user_agent: str = DEFAULT_USER_AGENT,
+        blocked_image_hashes: ImageHashBlocklist | None = None,
     ) -> None:
         self._url_repo = url_repo
         self._url_cache = url_cache
@@ -61,6 +64,7 @@ class MetaImageValidator:
         self._max_bytes = max_bytes
         self._max_redirects = max_redirects
         self._user_agent = user_agent
+        self._blocked_image_hashes = blocked_image_hashes
 
     async def consume(self, payload: Any) -> None:
         event = meta_image_event_from_payload(payload)
@@ -100,6 +104,22 @@ class MetaImageValidator:
             )
             return
         # FetchTransientError propagates → retry via the claimer.
+
+        if self._blocked_image_hashes is not None:
+            digest = hashlib.sha256(fetched.data).hexdigest()
+            if await self._blocked_image_hashes.is_blocked(digest):
+                changed = await self._url_repo.clear_meta_image(
+                    ObjectId(event.url_id), event.image_url
+                )
+                if changed:
+                    await self._invalidate(event.alias, event.domain)
+                log.warning(
+                    "meta_image_blocked_hash",
+                    url_id=event.url_id,
+                    sha256=digest,
+                    cas_applied=changed,
+                )
+                return
 
         info = sniff_image(fetched.data)
         meta = {

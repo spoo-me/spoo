@@ -9,6 +9,7 @@ and ``$unset``; one unique key per collection so DuplicateKeyError behaves.
 from __future__ import annotations
 
 import copy
+import re
 from typing import Any
 
 from bson import ObjectId
@@ -35,6 +36,12 @@ def _match_value(actual: Any, expected: Any) -> bool:
                 return False
             if op == "$exists" and (actual is not None) != bool(arg):
                 return False
+            if op == "$regex":
+                if not isinstance(actual, str):
+                    return False
+                flags = re.IGNORECASE if "i" in str(expected.get("$options", "")) else 0
+                if re.search(arg, actual, flags) is None:
+                    return False
             if op in ("$gt", "$gte", "$lt", "$lte"):
                 if actual is None:
                     return False
@@ -152,7 +159,18 @@ class FakeCollection:
     def _apply(self, doc: dict, ops: dict, *, inserting: bool) -> bool:
         changed = False
         for k, v in ops.get("$set", {}).items():
-            if doc.get(k) != v:
+            if "." in k:
+                parts = k.split(".")
+                target = doc
+                for part in parts[:-1]:
+                    if not isinstance(target.get(part), dict):
+                        target[part] = {}
+                    target = target[part]
+                leaf = parts[-1]
+                if target.get(leaf) != v:
+                    target[leaf] = copy.deepcopy(v)
+                    changed = True
+            elif doc.get(k) != v:
                 doc[k] = copy.deepcopy(v)
                 changed = True
         if inserting:

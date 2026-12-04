@@ -37,6 +37,7 @@ async def ensure_indexes(
         sparse=True,
     )
     await users_col.create_index([("auth_providers.provider", 1)])
+    await users_col.create_index([("storage_prefix", 1)], sparse=True)
     # THE erasure sweep's whole query shape. Partial — holds only
     # PENDING_DELETION/ERASING docs ($in filter needs Mongo 6.0+; prod is 8.x).
     _sweep_index_spec = {
@@ -82,6 +83,8 @@ async def ensure_indexes(
     await urls_v2_col.create_index([("owner_id", 1), ("tag_ids", 1)])
     await urls_v2_col.create_index([("total_clicks", -1)])
     await urls_v2_col.create_index([("last_click", -1)])
+    await urls_v2_col.create_index([("meta_tags.image", 1)], sparse=True)
+    await urls_v2_col.create_index([("qr_style.logo_url", 1)], sparse=True)
     # Claimed-set lookup for scope=ALL stats. Partial — holds only claimed
     # links, so it stays sub-ms at any account size. Relies on claimed_at
     # being ABSENT (not null) on unclaimed docs; the create path strips it.
@@ -285,6 +288,13 @@ async def ensure_indexes(
     await scheduled_tasks_col.create_index(
         [("enabled", 1), ("next_run_at", 1)], name="ix_claim"
     )
+
+    # ── csam_incidents ─────────────────────────────────────────────────────
+    # blocked_image_hashes uses sha256 as _id (O(1) PK lookup, no extra index).
+    csam_incidents_col = db["csam_incidents"]
+    await csam_incidents_col.create_index([("sha256", 1)])
+    await csam_incidents_col.create_index([("owner_id", 1)], sparse=True)
+    await csam_incidents_col.create_index([("created_at", -1)])
 
     log.info("mongodb_indexes_ensured")
 

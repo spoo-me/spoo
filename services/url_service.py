@@ -595,8 +595,10 @@ class UrlService:
         user_repo: UserRepository | None = None,
         tag_service: TagService | None = None,
         entitlements: EntitlementService | None = None,
+        blocked_image_hashes=None,
     ) -> None:
         self._entitlements = entitlements
+        self._blocked_image_hashes = blocked_image_hashes
         self._url_repo = url_repo
         self._legacy_repo = legacy_repo
         self._emoji_repo = emoji_repo
@@ -963,6 +965,7 @@ class UrlService:
             max_bytes=self._meta_image_max_bytes,
             key_secret=self._meta_key_secret,
             user_repo=self._user_repo,
+            blocked_image_hashes=self._blocked_image_hashes,
         )
         if ingested.r2_hosted:
             return meta.model_copy(update={"image": ingested.url}), ingested.image_meta

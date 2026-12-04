@@ -10,7 +10,6 @@ og:images; see services.image_ingest.
 
 from __future__ import annotations
 
-import hashlib
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
@@ -22,8 +21,10 @@ from infrastructure.logging import get_logger
 from repositories.user_repository import UserRepository
 from schemas.models.user import OAuthProvider, ProfilePicture, UserDoc
 from services.image_ingest import (
+    ImageHashBlocklist,
     decode_image_data_uri,
     owner_key_prefix,
+    reject_if_image_blocked,
     split_image_data_uri,
 )
 from shared.image_sniff import EXT
@@ -53,11 +54,13 @@ class ProfilePictureService:
         r2_storage: R2StorageClient | None = None,
         upload_max_bytes: int = 512_000,
         key_secret: str = "",
+        blocked_image_hashes: ImageHashBlocklist | None = None,
     ) -> None:
         self._user_repo = user_repo
         self._r2_storage = r2_storage
         self._upload_max_bytes = upload_max_bytes
         self._key_secret = key_secret
+        self._blocked_image_hashes = blocked_image_hashes
 
     async def get_dashboard_profile(self, user_id: ObjectId) -> dict | None:
         """Fetch a minimal user profile for dashboard template rendering.
@@ -195,6 +198,12 @@ class ProfilePictureService:
             fmt, b64, max_bytes=self._upload_max_bytes, field="image"
         )
 
+        digest = await reject_if_image_blocked(
+            decoded.data,
+            blocklist=self._blocked_image_hashes,
+            field="image",
+            owner_id=user_id,
+        )
         # Content-addressed + owner-scoped, mirroring og/ keys: re-uploads
         # dedupe, takedowns can prefix-sweep profile-pictures/{prefix}/.
         # Replaced objects are not deleted (same orphan-GC stance as og/).
@@ -204,7 +213,6 @@ class ProfilePictureService:
             # Pin the prefix on first upload — a SECRET_KEY rotation would
             # otherwise re-key it and orphan the objects for erasure sweeps.
             await self._user_repo.set_storage_prefix_if_absent(user_id, prefix)
-        digest = hashlib.sha256(decoded.data).hexdigest()
         key = f"profile-pictures/{prefix}/{digest}.{EXT[decoded.info.format]}"
         url = await self._r2_storage.put_object(
             key, decoded.data, content_type=decoded.content_type

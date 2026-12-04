@@ -26,7 +26,7 @@ from infrastructure.http_client import HttpClient
 from infrastructure.logging import get_logger
 from infrastructure.ops_notify import DiscordOpsNotifier
 from infrastructure.posthog_erasure import HttpPostHogEraser
-from infrastructure.storage.r2 import R2StorageClient
+from infrastructure.storage.r2 import R2StorageClient, is_r2_dev_url
 from infrastructure.web_risk import (
     DISPLAY_THREAT_TYPES,
     ENFORCEMENT_THREAT_TYPES,
@@ -36,6 +36,7 @@ from repositories.api_key_repository import ApiKeyRepository
 from repositories.app_grant_repository import AppGrantRepository
 from repositories.billing_event_repository import BillingEventRepository
 from repositories.blocked_domain_repository import BlockedDomainRepository
+from repositories.blocked_image_hash_repository import BlockedImageHashRepository
 from repositories.blocked_url_repository import BlockedUrlRepository
 from repositories.click_repository import ClickRepository
 from repositories.custom_domain_repository import CustomDomainRepository
@@ -233,6 +234,7 @@ def build_r2_storage(settings: AppSettings, http_client) -> R2StorageClient | No
             public_base_url=r2.public_base_url,
             endpoint_url=r2.endpoint_url,
             request_timeout_seconds=r2.request_timeout_seconds,
+            warm_on_put=r2.warm_on_put,
         )
     except ValueError as exc:
         log.warning(
@@ -551,6 +553,7 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     api_key_repo = ApiKeyRepository(db["api-keys"])
     page_layout_repo = PageLayoutRepository(db["page-layouts"])
     blocked_url_repo = BlockedUrlRepository(db["blocked-urls"])
+    blocked_image_hash_repo = BlockedImageHashRepository(db["blocked_image_hashes"])
     app_grant_repo = AppGrantRepository(db["app-grants"])
     feature_flag_repo = FeatureFlagRepository(db["feature_flags"])
     ent_store = build_entitlement_store(db, redis_client)
@@ -614,6 +617,12 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
     r2_storage = build_r2_storage(settings, http_client)
     if r2_storage is not None:
         log.info("r2_storage_enabled", bucket=r2.bucket)
+        if is_r2_dev_url(r2.public_base_url):
+            log.warning(
+                "r2_public_url_uses_r2_dev",
+                public_base_url=r2.public_base_url,
+                detail="Cloudflare CSAM Scanning Tool requires a proxied custom domain, not *.r2.dev",
+            )
     elif not r2.enabled and any(
         (
             r2.account_id,
@@ -866,6 +875,7 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         user_repo=user_repo,
         tag_service=app.state.tag_service,
         entitlements=app.state.entitlement_service,
+        blocked_image_hashes=blocked_image_hash_repo,
     )
     app.state.bulk_url_service = BulkUrlService(
         url_repo,
@@ -1002,12 +1012,14 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         r2_storage=r2_storage,
         upload_max_bytes=r2.upload_max_bytes,
         key_secret=settings.secret_key,
+        blocked_image_hashes=blocked_image_hash_repo,
     )
     app.state.qr_logo_service = QrLogoService(
         user_repo,
         r2_storage=r2_storage,
         upload_max_bytes=r2.upload_max_bytes,
         key_secret=settings.secret_key,
+        blocked_image_hashes=blocked_image_hash_repo,
     )
     app.state.contact_service = ContactService(
         ops_notifier,

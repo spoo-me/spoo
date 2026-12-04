@@ -34,6 +34,7 @@ def _wire(custom_domains: CustomDomainSettings):
         "api-keys": MagicMock(name="apikeys"),
         "page-layouts": MagicMock(name="page-layouts"),
         "blocked-urls": MagicMock(name="blocked-urls"),
+        "blocked_image_hashes": MagicMock(name="blocked_image_hashes"),
         "app-grants": MagicMock(name="app-grants"),
         "feature_flags": MagicMock(name="feature_flags"),
         "custom_domains": MagicMock(name="custom_domains"),

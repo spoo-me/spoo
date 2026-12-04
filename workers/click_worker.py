@@ -64,6 +64,7 @@ from infrastructure.llm import LlmTaskRunner
 from infrastructure.logging import get_logger, setup_logging
 from infrastructure.ops_notify import DiscordOpsNotifier
 from infrastructure.web_risk import ENFORCEMENT_THREAT_TYPES, WebRiskClient
+from repositories.blocked_image_hash_repository import BlockedImageHashRepository
 from repositories.blocked_url_repository import BlockedUrlRepository
 from repositories.click_repository import ClickRepository
 from repositories.feed_domain_repository import FeedDomainRepository
@@ -389,6 +390,7 @@ async def _build_runtime(
             max_bytes=mt.fetch_max_bytes,
             max_redirects=mt.fetch_max_redirects,
             user_agent=mt.fetch_user_agent,
+            blocked_image_hashes=BlockedImageHashRepository(db["blocked_image_hashes"]),
         )
         log.info("meta_image_validator_registered", stream=mt.stream)
 

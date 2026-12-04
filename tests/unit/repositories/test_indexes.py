@@ -38,6 +38,7 @@ class TestEnsureIndexes:
         subscriptions_col = AsyncMock()
         overrides_col = AsyncMock()
         ent_events_col = AsyncMock()
+        csam_incidents_col = AsyncMock()
 
         db.__getitem__ = lambda self, name: {
             "users": users_col,
@@ -64,6 +65,7 @@ class TestEnsureIndexes:
             "entitlement_overrides": overrides_col,
             "entitlement_events": ent_events_col,
             "billing_events": AsyncMock(),
+            "csam_incidents": csam_incidents_col,
         }[name]
 
         # create_collection raises CollectionInvalid when collection already exists
@@ -194,6 +196,14 @@ class TestEnsureIndexes:
         custom_domains_col.create_index.assert_any_await(
             [("status", 1), ("last_verified_at", 1)]
         )
+        users_col.create_index.assert_any_await([("storage_prefix", 1)], sparse=True)
+        urls_v2_col.create_index.assert_any_await([("meta_tags.image", 1)], sparse=True)
+        urls_v2_col.create_index.assert_any_await(
+            [("qr_style.logo_url", 1)], sparse=True
+        )
+        csam_incidents_col.create_index.assert_any_await([("sha256", 1)])
+        csam_incidents_col.create_index.assert_any_await([("owner_id", 1)], sparse=True)
+        csam_incidents_col.create_index.assert_any_await([("created_at", -1)])
 
     @pytest.mark.asyncio
     async def test_ensure_indexes_creates_timeseries_collection(self):

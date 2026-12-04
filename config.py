@@ -385,6 +385,8 @@ class R2StorageSettings(BaseSettings):
     # 512KB decoded ≈ 683KB on the wire; WhatsApp reliability wants ≤300KB
     # anyway (surfaced as an API warning above that).
     upload_max_bytes: int = Field(default=512_000, ge=1024)
+    # Best-effort GET on proxied custom domains after upload so Cloudflare CSAM scans immediately.
+    warm_on_put: bool = True
 
     @property
     def enabled(self) -> bool:
