@@ -458,6 +458,36 @@ describe("click tracking", () => {
     expect(sent[1]).toMatchObject({ resolved_country: "DE", geo_matched: false });
   });
 
+  it("emits null resolved_country for geo links when cf.country is missing", async () => {
+    await env.EDGE_CACHE.put(
+      "cache:spoo.me:geono",
+      JSON.stringify({
+        type: "geo_redirect",
+        url: "https://default.example",
+        rules: { IN: "https://in.example" },
+        status: 302,
+        track: true,
+      }),
+    );
+    const sent: EdgeClickMessage[] = [];
+    const testEnv = {
+      ...env,
+      CLICKS: { send: async (m: EdgeClickMessage) => void sent.push(m) } as unknown as Queue<EdgeClickMessage>,
+    };
+    const ctx = createExecutionContext();
+    const res = await worker.fetch(
+      new Request("https://spoo.me/geono", {
+        headers: { "cf-ray": "ray-no-country", "cf-connecting-ip": "1.2.3.4" },
+      }),
+      testEnv,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    expect(res.status).toBe(302);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ resolved_country: null, geo_matched: false });
+  });
+
   it("queues nothing when track is absent or false", async () => {
     await env.EDGE_CACHE.put("cache:spoo.me:plain1", JSON.stringify(redirect));
     await env.EDGE_CACHE.put(
@@ -568,15 +598,19 @@ describe("click delivery", () => {
     utm_campaign: null,
   };
 
-  function fakeBatch(bodies: EdgeClickMessage[]) {
+  function fakeBatch(bodies: EdgeClickMessage[], attempts = 1) {
     const calls = { ackAll: 0, retryAll: 0 };
+    const retryDelays: Array<number | undefined> = [];
     const batch = {
       queue: "edge-clicks-local",
-      messages: bodies.map((body, i) => ({ id: String(i), body })),
+      messages: bodies.map((body, i) => ({ id: String(i), body, attempts })),
       ackAll: () => void calls.ackAll++,
-      retryAll: () => void calls.retryAll++,
+      retryAll: (opts?: { delaySeconds?: number }) => {
+        calls.retryAll++;
+        retryDelays.push(opts?.delaySeconds);
+      },
     } as unknown as MessageBatch<EdgeClickMessage>;
-    return { batch, calls };
+    return { batch, calls, retryDelays };
   }
 
   async function deliver(batch: MessageBatch<EdgeClickMessage>, testEnv: Env = env) {

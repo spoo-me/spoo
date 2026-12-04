@@ -73,7 +73,10 @@ def verify_signature(
     age = (time.time() if now is None else now) - sent_at
     if age > MAX_SIGNATURE_AGE_SECONDS or age < -MAX_SIGNATURE_FUTURE_SECONDS:
         raise denied
-    if not hmac.compare_digest(sign(secret, timestamp, body), signature.lower()):
+    if not hmac.compare_digest(
+        sign(secret, timestamp, body).encode("ascii"),
+        signature.lower().encode("utf-8"),
+    ):
         raise denied
 
 
@@ -196,7 +199,12 @@ class EdgeClickIngestor:
                 )
             )
         if events:
-            await self._sink.emit_many(events)
+            claimed_rays = [e.click_id for e in events if e.click_id]
+            try:
+                await self._sink.emit_many(events)
+            except Exception:
+                await self._release(claimed_rays)
+                raise
 
         result = IngestResult(
             accepted=len(events), duplicate=duplicate, skipped=sum(skipped.values())
@@ -231,10 +239,25 @@ class EdgeClickIngestor:
         """True per ray that has not been seen in the last day. With no
         Redis there is nothing to dedupe against. A Redis error propagates
         so the Worker's retry redelivers the batch instead of double-counting."""
-        if not rays or self._redis is None:
+        if not rays:
+            return []
+        if self._redis is None:
+            log.warning("edge_clicks_dedupe_disabled", count=len(rays))
             return [True] * len(rays)
         async with self._redis.pipeline(transaction=False) as pipe:
             for ray in rays:
                 pipe.set(f"edge:ray:{ray}", "1", nx=True, ex=DEDUPE_TTL_SECONDS)
             results = await pipe.execute()
         return [bool(r) for r in results]
+
+    async def _release(self, rays: list[str]) -> None:
+        if not rays or self._redis is None:
+            return
+        try:
+            await self._redis.delete(*(f"edge:ray:{ray}" for ray in rays))
+        except Exception as exc:
+            log.warning(
+                "edge_clicks_ray_release_failed",
+                count=len(rays),
+                error=str(exc),
+            )

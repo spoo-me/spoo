@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from errors import ForbiddenError, ValidationError
+from infrastructure.logging import get_logger
 from services.click.events import ClickEvent
 from services.click.service import ClickService
+
+log = get_logger(__name__)
 
 
 class InlineSink:
@@ -37,4 +41,11 @@ class InlineSink:
 
     async def emit_many(self, events: list[ClickEvent]) -> None:
         for event in events:
-            await self.emit(event)
+            try:
+                await self.emit(event)
+            except (ValidationError, ForbiddenError) as exc:
+                log.info(
+                    "click_inline_event_skipped",
+                    short_code=event.short_code,
+                    error=str(exc),
+                )

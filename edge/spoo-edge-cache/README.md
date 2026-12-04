@@ -49,10 +49,21 @@ failure (5xx, 401/403/404, network) retries and ends in the dead letter queue.
 One-time setup per environment:
 
 ```bash
+# Production
 npx wrangler queues create spoo-edge-clicks-dlq
 npx wrangler queues create spoo-edge-clicks
 npx wrangler secret put EDGE_CLICKS_SECRET --env production
+
+# Beta
+npx wrangler queues create spoo-edge-clicks-beta-dlq
+npx wrangler queues create spoo-edge-clicks-beta
+npx wrangler secret put EDGE_CLICKS_SECRET --env beta
 ```
+
+Retries use exponential backoff (30s, 60s, 120s, 240s, 480s) across 5 attempts
+before landing in the dead-letter queue. When replaying DLQ messages, note the
+origin's 24-hour cf-ray dedupe window (replaying older already-ingested rays can
+double-count) and 7-day maximum click age (older clicks are skipped as invalid).
 
 The origin needs the same secret under its key id:
 `EDGE_CACHE_CLICKS_SECRETS='{"k1":"<secret>"}'`. To rotate, add a second

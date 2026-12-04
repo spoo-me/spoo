@@ -205,9 +205,10 @@ export default {
 
       // Same CF geodata origin reads from CF-IPCountry, so an edge-served
       // geo decision can never disagree with an origin-served one.
-      const country = isGeo
-        ? (request.cf?.country ?? "").toString().toUpperCase()
+      const rawCountry = request.cf?.country
+        ? String(request.cf.country).toUpperCase()
         : null;
+      const country = isGeo ? rawCountry : null;
       const override =
         isGeo && country !== null ? entry.rules?.[country] : undefined;
       const location = typeof override === "string" ? override : entry.url;
@@ -215,7 +216,7 @@ export default {
       // HEAD is never a click at origin either.
       if (entry.track === true && request.method === "GET") {
         queueClick(env, ctx, request, key, {
-          resolved_country: isGeo ? country : null,
+          resolved_country: country,
           geo_matched: isGeo && override !== undefined,
         });
       }
@@ -327,11 +328,16 @@ async function sign(secret: string, payload: string): Promise<string> {
     .join("");
 }
 
+function retryDelaySeconds(batch: MessageBatch<EdgeClickMessage>): number {
+  const attempts = Math.max(1, ...batch.messages.map((m) => m.attempts ?? 1));
+  return Math.min(30 * 2 ** (attempts - 1), 600);
+}
+
 /**
  * Queue consumer: one signed POST per batch. 2xx acks. Everything that can
  * be fixed by config or a deploy (5xx, network errors, 401/403/404) retries
- * and then dead-letters so the clicks survive. Only 400/413/422 ack and
- * drop: the body itself is bad and a resend cannot succeed.
+ * with exponential backoff and then dead-letters so clicks survive outages.
+ * Only 400/413/422 ack and drop: the body itself is bad and a resend cannot succeed.
  */
 async function deliverClicks(
   batch: MessageBatch<EdgeClickMessage>,
@@ -339,7 +345,7 @@ async function deliverClicks(
 ): Promise<void> {
   if (!env.EDGE_CLICKS_SECRET) {
     logClickError("config", "EDGE_CLICKS_SECRET is not set");
-    batch.retryAll();
+    batch.retryAll({ delaySeconds: retryDelaySeconds(batch) });
     return;
   }
   try {
@@ -366,11 +372,11 @@ async function deliverClicks(
       batch.ackAll();
     } else {
       logClickError("deliver", `origin ${response.status}`);
-      batch.retryAll();
+      batch.retryAll({ delaySeconds: retryDelaySeconds(batch) });
     }
   } catch (err) {
     logClickError("deliver", err);
-    batch.retryAll();
+    batch.retryAll({ delaySeconds: retryDelaySeconds(batch) });
   }
 }
 

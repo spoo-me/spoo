@@ -82,6 +82,10 @@ class FakeRedis:
     def pipeline(self, transaction=False):
         return FakePipeline(self)
 
+    async def delete(self, *keys):
+        for key in keys:
+            self.keys.pop(key, None)
+
 
 class FakePipeline:
     def __init__(self, redis):
@@ -292,3 +296,86 @@ class TestStreamSinkBatch:
         await sink.emit_many([make_click_event(), make_click_event()])
 
         assert fallback.emit.await_count == 2
+
+    async def test_partial_pipeline_error_only_retries_failed_entry(self):
+        from services.click.sinks.stream import RedisStreamSink
+        from tests.factories import make_click_event
+
+        e1, e2 = make_click_event(short_code="ok"), make_click_event(short_code="bad")
+        pipe = MagicMock()
+        pipe.execute = AsyncMock(return_value=[b"1-0", RuntimeError("oom")])
+        pipe.__aenter__ = AsyncMock(return_value=pipe)
+        pipe.__aexit__ = AsyncMock(return_value=False)
+        redis = MagicMock()
+        redis.pipeline = MagicMock(return_value=pipe)
+        redis.xadd = AsyncMock(side_effect=RuntimeError("oom"))
+        fallback = MagicMock()
+        fallback.emit = AsyncMock()
+        sink = RedisStreamSink(redis, "clicks", 1000, fallback=fallback)
+
+        await sink.emit_many([e1, e2])
+
+        fallback.emit.assert_awaited_once_with(e2)
+
+
+class TestEdgeClickHardening:
+    async def test_sink_failure_releases_claimed_rays_so_retry_succeeds(self):
+        from services.edge_cache.clicks import IngestResult
+
+        redis = FakeRedis()
+        ingestor, sink, _, _ = _ingestor(redis=redis)
+        sink.emit_many = AsyncMock(side_effect=[RuntimeError("mongo down"), None])
+
+        with pytest.raises(RuntimeError, match="mongo down"):
+            await ingestor.ingest([_click(ray="ray-1"), _click(ray="ray-2")])
+
+        retry = await ingestor.ingest([_click(ray="ray-1"), _click(ray="ray-2")])
+        assert retry == IngestResult(accepted=2, duplicate=0, skipped=0)
+        assert sink.emit_many.await_count == 2
+
+    def test_non_ascii_signature_raises_auth_error_not_type_error(self):
+        from errors import AuthenticationError
+        from services.edge_cache.clicks import verify_signature
+
+        with pytest.raises(AuthenticationError):
+            verify_signature(
+                {"k1": "secret"},
+                key_id="k1",
+                timestamp="1700000000",
+                signature="ééé",
+                body=b"{}",
+                now=1700000000.0,
+            )
+
+    async def test_malformed_owner_id_returns_false(self):
+        from services.edge_cache.tracking import owner_tracks_edge_clicks
+
+        entitlements = MagicMock()
+        entitlements.resolve_for = AsyncMock()
+        assert (
+            await owner_tracks_edge_clicks(
+                entitlements, "not-an-object-id", if_degraded=True
+            )
+            is False
+        )
+        entitlements.resolve_for.assert_not_awaited()
+
+    async def test_inline_sink_skips_validation_error_per_event(self):
+        from errors import ValidationError
+        from services.click.sinks.inline import InlineSink
+        from tests.factories import make_click_event
+
+        click_service = MagicMock()
+        click_service.track_click = AsyncMock(
+            side_effect=[ValidationError("empty ua"), None]
+        )
+        sink = InlineSink(click_service)
+
+        await sink.emit_many(
+            [
+                make_click_event(short_code="a", user_agent=""),
+                make_click_event(short_code="b", user_agent="Mozilla/5.0"),
+            ]
+        )
+
+        assert click_service.track_click.await_count == 2

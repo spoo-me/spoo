@@ -29,7 +29,8 @@
 				"queue": "edge-clicks-local",
 				"max_batch_size": 100,
 				"max_batch_timeout": 5,
-				"max_retries": 3,
+				"max_retries": 5,
+				"retry_delay": 30,
 				"dead_letter_queue": "edge-clicks-local-dlq"
 			}
 		]
@@ -85,7 +86,8 @@
 						"queue": "spoo-edge-clicks",
 						"max_batch_size": 100,
 						"max_batch_timeout": 5,
-						"max_retries": 3,
+						"max_retries": 5,
+						"retry_delay": 30,
 						"dead_letter_queue": "spoo-edge-clicks-dlq"
 					}
 				]
@@ -125,7 +127,8 @@
 						"queue": "spoo-edge-clicks-beta",
 						"max_batch_size": 100,
 						"max_batch_timeout": 5,
-						"max_retries": 3,
+						"max_retries": 5,
+						"retry_delay": 30,
 						"dead_letter_queue": "spoo-edge-clicks-beta-dlq"
 					}
 				]

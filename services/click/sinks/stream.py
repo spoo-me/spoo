@@ -34,12 +34,11 @@ class RedisStreamSink:
         self._fallback = fallback
 
     async def emit_many(self, events: list[ClickEvent]) -> None:
-        """One pipelined round trip; if it fails the whole batch goes
-        through the per-event path so each click still reaches the fallback."""
+        """One atomic pipelined round trip; failed entries fall back per-event."""
         if not events:
             return
         try:
-            async with self._redis.pipeline(transaction=False) as pipe:
+            async with self._redis.pipeline(transaction=True) as pipe:
                 for event in events:
                     pipe.xadd(
                         self._stream,
@@ -48,7 +47,7 @@ class RedisStreamSink:
                         approximate=True,
                         ref_policy="ACKED",
                     )
-                await pipe.execute()
+                results = await pipe.execute(raise_on_error=False)
         except Exception as exc:
             log.warning(
                 "click_sink_batch_fallback",
@@ -58,6 +57,18 @@ class RedisStreamSink:
             )
             for event in events:
                 await self.emit(event)
+            return
+
+        if isinstance(results, list):
+            for event, res in zip(events, results, strict=False):
+                if isinstance(res, Exception):
+                    log.warning(
+                        "click_sink_batch_entry_fallback",
+                        short_code=event.short_code,
+                        error=str(res),
+                        error_type=type(res).__name__,
+                    )
+                    await self.emit(event)
 
     async def emit(self, event: ClickEvent) -> None:
         try:

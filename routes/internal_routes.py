@@ -46,6 +46,7 @@ async def ingest_edge_clicks(
     if not isinstance(clicks, list):
         raise ValidationError("clicks must be a list")
 
-    ingestor = EdgeClickIngestor(url_service, entitlements, click_sink, redis_client)
+    dedupe_redis = getattr(request.app.state, "queue_redis", None) or redis_client
+    ingestor = EdgeClickIngestor(url_service, entitlements, click_sink, dedupe_redis)
     result = await ingestor.ingest(clicks)
     return JSONResponse(result.to_dict())

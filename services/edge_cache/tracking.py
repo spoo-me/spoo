@@ -28,7 +28,12 @@ async def owner_tracks_edge_clicks(
     edge only stamped ``track`` for an owner who had it minutes ago, and
     dropping the click would lose it for good).
     """
-    if entitlements is None or not owner_id or owner_id == str(ANONYMOUS_OWNER_ID):
+    if (
+        entitlements is None
+        or not owner_id
+        or owner_id == str(ANONYMOUS_OWNER_ID)
+        or not ObjectId.is_valid(owner_id)
+    ):
         return False
     resolved = await entitlements.resolve_for(ObjectId(owner_id))
     if resolved.degraded:
