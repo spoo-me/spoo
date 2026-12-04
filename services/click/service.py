@@ -15,6 +15,7 @@ from datetime import datetime
 
 from infrastructure.cache.url_cache import UrlCacheData
 from services.click.protocol import ClickContext, ClickHandler
+from shared.datetime_utils import as_aware_utc
 
 
 class ClickService:
@@ -64,7 +65,7 @@ class ClickService:
             redirect_ms=redirect_ms,
             user_agent=user_agent,
             referrer=referrer,
-            clicked_at=clicked_at,
+            clicked_at=as_aware_utc(clicked_at),
             is_emoji=is_emoji,
             cf_city=cf_city,
             utm_source=utm_source,

@@ -26,6 +26,7 @@ from schemas.models.click import ClickDoc, ClickMeta
 from services.click.bot_detection import get_bot_name, is_bot_request
 from services.click.protocol import ClickContext
 from services.events.protocol import DomainEventSink
+from shared.datetime_utils import as_aware_utc
 from shared.url_utils import registrable_domain
 
 log = get_logger(__name__)
@@ -321,8 +322,9 @@ class LegacyClickHandler:
                 sanitized_bot = re.sub(r"[.$\x00-\x1F\x7F-\x9F]", "_", str(bot_name))
                 updates["$inc"][f"bots.{sanitized_bot}"] = 1
 
-        # Daily counters
-        today = context.clicked_at.strftime("%Y-%m-%d")
+        # Daily counters (always UTC so offset-aware events stay day-aligned)
+        clicked_utc = as_aware_utc(context.clicked_at)
+        today = clicked_utc.strftime("%Y-%m-%d")
         updates["$inc"][f"counter.{today}"] = 1
 
         # Unique click detection.
@@ -336,8 +338,8 @@ class LegacyClickHandler:
         updates["$inc"]["total-clicks"] = 1
 
         # Last click metadata
-        # Fixed-width timestamp strings compare in time order, so $max works here too.
-        updates["$max"]["last-click"] = context.clicked_at.strftime("%Y-%m-%d %H:%M:%S")
+        # Fixed-width UTC timestamp strings compare in time order, so $max works.
+        updates["$max"]["last-click"] = clicked_utc.strftime("%Y-%m-%d %H:%M:%S")
         updates["$set"]["last-click-browser"] = browser
         updates["$set"]["last-click-os"] = os_name
         updates["$set"]["last-click-country"] = country
