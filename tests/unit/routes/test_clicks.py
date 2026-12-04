@@ -14,23 +14,23 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from dependencies import (
+from app.dependencies import (
     CurrentUser,
     get_click_history_service,
     get_entitlements,
     get_live_click_stream,
     require_jwt,
 )
-from errors import RateLimitError
-from repositories.click_repository import ClickRepository
-from routes.api_v1 import router as api_v1_router
-from schemas.enums.rollout_type import RolloutType
-from schemas.models.feature_flag import FeatureFlagDoc
-from services.click.export import COLUMNS
-from services.click.history import ClickHistoryService
-from services.entitlements.resolver import for_plan
-from services.feature_flag_service import FeatureFlagService
-from services.features.catalog import Plan
+from app.errors import RateLimitError
+from app.repositories.click_repository import ClickRepository
+from app.routes.api_v1 import router as api_v1_router
+from app.schemas.enums.rollout_type import RolloutType
+from app.schemas.models.feature_flag import FeatureFlagDoc
+from app.services.click.export import COLUMNS
+from app.services.click.history import ClickHistoryService
+from app.services.entitlements.resolver import for_plan
+from app.services.feature_flag_service import FeatureFlagService
+from app.services.features.catalog import Plan
 from tests.conftest import build_test_app
 from tests.fake_mongo import FakeCollection
 

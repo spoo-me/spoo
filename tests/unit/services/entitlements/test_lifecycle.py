@@ -9,29 +9,29 @@ from unittest.mock import AsyncMock
 import pytest
 from bson import ObjectId
 
-from errors import BillingProviderError
-from infrastructure.cache.entitlement_cache import EntitlementCache
-from repositories.api_key_repository import ApiKeyRepository
-from repositories.custom_domain_repository import CustomDomainRepository
-from repositories.entitlement_event_repository import EntitlementEventRepository
-from repositories.entitlement_override_repository import (
+from app.errors import BillingProviderError
+from app.infrastructure.cache.entitlement_cache import EntitlementCache
+from app.repositories.api_key_repository import ApiKeyRepository
+from app.repositories.custom_domain_repository import CustomDomainRepository
+from app.repositories.entitlement_event_repository import EntitlementEventRepository
+from app.repositories.entitlement_override_repository import (
     EntitlementOverrideRepository,
 )
-from repositories.feature_flag_repository import FeatureFlagRepository
-from repositories.subscription_repository import SubscriptionRepository
-from repositories.user_repository import UserRepository
-from repositories.webhook_endpoint_repository import WebhookEndpointRepository
-from schemas.models.entitlement_override import OverrideKind
-from schemas.models.subscription import (
+from app.repositories.feature_flag_repository import FeatureFlagRepository
+from app.repositories.subscription_repository import SubscriptionRepository
+from app.repositories.user_repository import UserRepository
+from app.repositories.webhook_endpoint_repository import WebhookEndpointRepository
+from app.schemas.models.entitlement_override import OverrideKind
+from app.schemas.models.subscription import (
     SubscriptionKind,
     SubscriptionProvider,
     SubscriptionStatus,
 )
-from services.billing.port import ProviderSubscription
-from services.entitlements import EntitlementService, SubscriptionEvent
-from services.entitlements.lifecycle import LifecycleService, lifecycle_tasks
-from services.entitlements.over_limit import OverLimitService
-from services.features.catalog import Plan
+from app.services.billing.port import ProviderSubscription
+from app.services.entitlements import EntitlementService, SubscriptionEvent
+from app.services.entitlements.lifecycle import LifecycleService, lifecycle_tasks
+from app.services.entitlements.over_limit import OverLimitService
+from app.services.features.catalog import Plan
 from tests.fake_mongo import FakeCollection, FakeRedis
 
 UID = ObjectId("aaaaaaaaaaaaaaaaaaaaaaaa")
@@ -668,8 +668,8 @@ def test_templates_render_with_the_context_the_job_builds(template, context, exp
     import re
     from unittest.mock import MagicMock
 
-    from config import EmailSettings
-    from infrastructure.email.zeptomail import ZeptoMailProvider
+    from app.config import EmailSettings
+    from app.infrastructure.email.zeptomail import ZeptoMailProvider
 
     provider = ZeptoMailProvider(
         EmailSettings(), MagicMock(), app_url="https://spoo.me"

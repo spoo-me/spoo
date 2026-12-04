@@ -24,9 +24,9 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-import services.billing.service as billing_service
-from config import BillingSettings
-from dependencies import (
+import app.services.billing.service as billing_service
+from app.config import BillingSettings
+from app.dependencies import (
     get_billing_service,
     get_current_user,
     get_entitlement_service,
@@ -34,16 +34,16 @@ from dependencies import (
     require_jwt,
     require_jwt_verified,
 )
-from infrastructure.cache.entitlement_cache import EntitlementCache
-from repositories.billing_event_repository import BillingEventRepository
-from repositories.entitlement_event_repository import EntitlementEventRepository
-from repositories.entitlement_override_repository import (
+from app.infrastructure.cache.entitlement_cache import EntitlementCache
+from app.repositories.billing_event_repository import BillingEventRepository
+from app.repositories.entitlement_event_repository import EntitlementEventRepository
+from app.repositories.entitlement_override_repository import (
     EntitlementOverrideRepository,
 )
-from repositories.subscription_repository import SubscriptionRepository
-from services.billing import BillingService, PaddleProvider
-from services.entitlements import EntitlementService, SubscriptionEvent
-from services.feature_flag_service import FeatureFlagService
+from app.repositories.subscription_repository import SubscriptionRepository
+from app.services.billing import BillingService, PaddleProvider
+from app.services.entitlements import EntitlementService, SubscriptionEvent
+from app.services.feature_flag_service import FeatureFlagService
 from tests.fake_mongo import FakeCollection, FakeRedis
 
 from .conftest import _build_test_app, _make_user

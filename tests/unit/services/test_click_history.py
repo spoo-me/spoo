@@ -8,10 +8,10 @@ import pytest
 from bson import ObjectId
 from pydantic import ValidationError as PydanticValidationError
 
-from errors import ValidationError
-from repositories.click_repository import ClickRepository
-from schemas.dto.requests.clicks import ClickFilters
-from services.click.history import ClickHistoryService, decode_cursor, encode_cursor
+from app.errors import ValidationError
+from app.repositories.click_repository import ClickRepository
+from app.schemas.dto.requests.clicks import ClickFilters
+from app.services.click.history import ClickHistoryService, decode_cursor, encode_cursor
 from tests.fake_mongo import FakeCollection
 
 OWNER = ObjectId("aaaaaaaaaaaaaaaaaaaaaaaa")
@@ -178,8 +178,8 @@ async def test_row_carries_destination_and_old_clicks_have_none():
 
 
 async def test_row_shape_matches_the_live_row_fields():
-    from services.click.derivation import ClickFacts
-    from services.click.live import build_live_row
+    from app.services.click.derivation import ClickFacts
+    from app.services.click.live import build_live_row
     from tests.factories import make_click_event
 
     (row,) = (await _service([_click(T0)]).page(OWNER, limit=1)).clicks

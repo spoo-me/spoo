@@ -14,10 +14,10 @@ import httpx
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from dependencies import get_url_service
-from errors import NotFoundError
-from routes.api_v1 import router as api_v1_router
-from routes.redirect_routes import router as redirect_router
+from app.dependencies import get_url_service
+from app.errors import NotFoundError
+from app.routes.api_v1 import router as api_v1_router
+from app.routes.redirect_routes import router as redirect_router
 from tests.conftest import build_test_app
 from tests.factories import make_url_cache
 

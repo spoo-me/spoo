@@ -12,9 +12,9 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-import services.billing.service as billing_service
-from dependencies import get_contact_service
-from services.contact_service import ContactService
+import app.services.billing.service as billing_service
+from app.dependencies import get_contact_service
+from app.services.contact_service import ContactService
 
 from . import test_billing as tb
 from .test_billing import USER_ID, World

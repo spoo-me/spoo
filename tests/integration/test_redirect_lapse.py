@@ -10,14 +10,14 @@ from unittest.mock import AsyncMock, MagicMock
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from dependencies import get_click_sink, get_entitlement_service, get_url_service
-from infrastructure.cache.url_cache import UrlCache, UrlCacheData
-from routes.redirect_routes import router as redirect_router
-from schemas.models.url import UrlV2Doc
-from services.entitlements import Resolved, for_plan
-from services.features.catalog import Plan
-from services.safety.policy import UrlPolicyService
-from services.url_service import UrlService
+from app.dependencies import get_click_sink, get_entitlement_service, get_url_service
+from app.infrastructure.cache.url_cache import UrlCache, UrlCacheData
+from app.routes.redirect_routes import router as redirect_router
+from app.schemas.models.url import UrlV2Doc
+from app.services.entitlements import Resolved, for_plan
+from app.services.features.catalog import Plan
+from app.services.safety.policy import UrlPolicyService
+from app.services.url_service import UrlService
 from tests.conftest import build_test_app
 
 OWNER = ObjectId("aaaaaaaaaaaaaaaaaaaaaaaa")

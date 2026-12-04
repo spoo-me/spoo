@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-from config import AppSettings, ClickEventsSettings
-from dependencies.wiring import wire_services
-from services.click.sinks import InlineSink, RedisStreamSink
+from app.config import AppSettings, ClickEventsSettings
+from app.dependencies.wiring import wire_services
+from app.services.click.sinks import InlineSink, RedisStreamSink
 
 _COLLECTIONS = (
     "urlsV2",
@@ -93,7 +93,7 @@ class TestClickSinkWiring:
         assert sink._fallback._click_service is app.state.click_service
 
     def test_inline_mode_with_live_redis_wraps_live_fanout_sink(self):
-        from services.click.live import LiveFanoutClickSink
+        from app.services.click.live import LiveFanoutClickSink
 
         app = _wire(
             ClickEventsSettings(sink="inline"),

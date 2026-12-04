@@ -9,14 +9,14 @@ from unittest.mock import AsyncMock
 import pytest
 from bson import ObjectId
 
-from schemas.models.base import ANONYMOUS_OWNER_ID
-from services.click.handlers import V2ClickHandler
-from services.click.live import (
+from app.schemas.models.base import ANONYMOUS_OWNER_ID
+from app.services.click.handlers import V2ClickHandler
+from app.services.click.live import (
     LiveClickConsumer,
     presence_key,
     stream_key,
 )
-from services.click.protocol import ClickContext
+from app.services.click.protocol import ClickContext
 from tests.factories import make_click_event, make_url_cache
 from tests.unit.services.live_fakes import FakeRedis
 
@@ -217,7 +217,7 @@ class TestParityWithTheStatsHandler:
 
 class TestLiveFanoutClickSink:
     async def test_emits_inner_then_publishes_when_viewer_present(self):
-        from services.click.live import ROW_FIELD, LiveFanoutClickSink
+        from app.services.click.live import ROW_FIELD, LiveFanoutClickSink
 
         redis = _watching(FakeRedis())
         event = _event()
@@ -233,7 +233,7 @@ class TestLiveFanoutClickSink:
         assert row["click_id"] == event.click_id
 
     async def test_never_raises_on_redis_failure(self):
-        from services.click.live import LiveFanoutClickSink
+        from app.services.click.live import LiveFanoutClickSink
 
         redis = AsyncMock()
         redis.exists.side_effect = RuntimeError("redis down")

@@ -9,18 +9,18 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 from pydantic import ValidationError as PydanticValidationError
 
-from dependencies import (
+from app.dependencies import (
     CurrentUser,
     get_click_history_service,
     get_entitlements,
     require_jwt,
 )
-from repositories.click_repository import ClickRepository
-from routes.api_v1 import router as api_v1_router
-from schemas.dto.requests.clicks import ClickFilters, ClickHistogramQuery
-from services.click.history import ClickHistoryService, pick_step
-from services.entitlements.resolver import for_plan
-from services.features.catalog import Plan
+from app.repositories.click_repository import ClickRepository
+from app.routes.api_v1 import router as api_v1_router
+from app.schemas.dto.requests.clicks import ClickFilters, ClickHistogramQuery
+from app.services.click.history import ClickHistoryService, pick_step
+from app.services.entitlements.resolver import for_plan
+from app.services.features.catalog import Plan
 from tests.conftest import build_test_app
 from tests.fake_mongo import FakeCollection, _matches
 from tests.unit.routes.test_clicks import _flag_service

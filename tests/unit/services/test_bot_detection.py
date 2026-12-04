@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from services.click.bot_detection import (
+from app.services.click.bot_detection import (
     is_bot_request,
     should_block_bot,
     wants_preview,

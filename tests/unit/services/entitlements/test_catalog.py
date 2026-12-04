@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from services.features.catalog import (
+from app.services.features.catalog import (
     FEATURES,
     UNLIMITED,
     Kind,

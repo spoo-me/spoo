@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from errors import ValidationError
-from services.click.derivation import derive_click_facts, sanitize_referrer
+from app.errors import ValidationError
+from app.services.click.derivation import derive_click_facts, sanitize_referrer
 
 CHROME_WIN = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0"

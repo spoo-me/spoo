@@ -7,15 +7,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from errors import AuthenticationError, NotFoundError
-from services.edge_cache.clicks import (
+from app.errors import AuthenticationError, NotFoundError
+from app.services.edge_cache.clicks import (
     BatchTooLargeError,
     EdgeClickIngestor,
     sign,
     verify_signature,
 )
-from services.entitlements.resolver import ANONYMOUS, for_plan
-from services.features.catalog import Plan
+from app.services.entitlements.resolver import ANONYMOUS, for_plan
+from app.services.features.catalog import Plan
 from tests.factories import make_url_cache
 
 OWNER = "507f1f77bcf86cd799439022"
@@ -264,7 +264,7 @@ class TestIngest:
 
 class TestStreamSinkBatch:
     async def test_emit_many_is_one_pipelined_round_trip(self):
-        from services.click.sinks.stream import RedisStreamSink
+        from app.services.click.sinks.stream import RedisStreamSink
         from tests.factories import make_click_event
 
         pipe = MagicMock()
@@ -283,7 +283,7 @@ class TestStreamSinkBatch:
         redis.xadd.assert_not_awaited()
 
     async def test_pipeline_failure_falls_back_per_event(self):
-        from services.click.sinks.stream import RedisStreamSink
+        from app.services.click.sinks.stream import RedisStreamSink
         from tests.factories import make_click_event
 
         redis = MagicMock()
@@ -298,7 +298,7 @@ class TestStreamSinkBatch:
         assert fallback.emit.await_count == 2
 
     async def test_partial_pipeline_error_only_retries_failed_entry(self):
-        from services.click.sinks.stream import RedisStreamSink
+        from app.services.click.sinks.stream import RedisStreamSink
         from tests.factories import make_click_event
 
         e1, e2 = make_click_event(short_code="ok"), make_click_event(short_code="bad")
@@ -320,7 +320,7 @@ class TestStreamSinkBatch:
 
 class TestEdgeClickHardening:
     async def test_sink_failure_releases_claimed_rays_so_retry_succeeds(self):
-        from services.edge_cache.clicks import IngestResult
+        from app.services.edge_cache.clicks import IngestResult
 
         redis = FakeRedis()
         ingestor, sink, _, _ = _ingestor(redis=redis)
@@ -334,8 +334,8 @@ class TestEdgeClickHardening:
         assert sink.emit_many.await_count == 2
 
     def test_non_ascii_signature_raises_auth_error_not_type_error(self):
-        from errors import AuthenticationError
-        from services.edge_cache.clicks import verify_signature
+        from app.errors import AuthenticationError
+        from app.services.edge_cache.clicks import verify_signature
 
         with pytest.raises(AuthenticationError):
             verify_signature(
@@ -348,7 +348,7 @@ class TestEdgeClickHardening:
             )
 
     async def test_malformed_owner_id_returns_false(self):
-        from services.edge_cache.tracking import owner_tracks_edge_clicks
+        from app.services.edge_cache.tracking import owner_tracks_edge_clicks
 
         entitlements = MagicMock()
         entitlements.resolve_for = AsyncMock()
@@ -361,8 +361,8 @@ class TestEdgeClickHardening:
         entitlements.resolve_for.assert_not_awaited()
 
     async def test_inline_sink_skips_validation_error_per_event(self):
-        from errors import ValidationError
-        from services.click.sinks.inline import InlineSink
+        from app.errors import ValidationError
+        from app.services.click.sinks.inline import InlineSink
         from tests.factories import make_click_event
 
         click_service = MagicMock()

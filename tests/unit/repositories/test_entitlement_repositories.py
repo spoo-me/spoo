@@ -10,20 +10,20 @@ import pytest
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
-from errors import ConflictError
-from repositories.entitlement_override_repository import (
+from app.errors import ConflictError
+from app.repositories.entitlement_override_repository import (
     EntitlementOverrideRepository,
 )
-from repositories.subscription_repository import SubscriptionRepository
-from schemas.models.entitlement_event import EntitlementEventKind
-from schemas.models.entitlement_override import OverrideKind
-from schemas.models.subscription import (
+from app.repositories.subscription_repository import SubscriptionRepository
+from app.schemas.models.entitlement_event import EntitlementEventKind
+from app.schemas.models.entitlement_override import OverrideKind
+from app.schemas.models.subscription import (
     SubscriptionDoc,
     SubscriptionKind,
     SubscriptionProvider,
     SubscriptionStatus,
 )
-from services.features.catalog import validate_override
+from app.services.features.catalog import validate_override
 
 UID = ObjectId()
 NOW = datetime(2026, 9, 4, tzinfo=timezone.utc)

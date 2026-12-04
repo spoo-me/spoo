@@ -8,7 +8,7 @@ from bson import ObjectId
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
-from middleware.entitlements import HEADER, EntitlementsVersionMiddleware
+from app.middleware.entitlements import HEADER, EntitlementsVersionMiddleware
 
 UID = ObjectId()
 

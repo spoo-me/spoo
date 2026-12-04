@@ -9,16 +9,16 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from dependencies import (
+from app.dependencies import (
     get_current_user,
     get_entitlements,
     get_feature_flag_service,
     get_url_service,
     require_auth,
 )
-from services.entitlements import for_plan
-from services.feature_flag_service import FeatureFlagService
-from services.features.catalog import Plan
+from app.services.entitlements import for_plan
+from app.services.feature_flag_service import FeatureFlagService
+from app.services.features.catalog import Plan
 
 from .conftest import _build_test_app, _make_user
 

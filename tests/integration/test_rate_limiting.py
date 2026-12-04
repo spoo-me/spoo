@@ -25,20 +25,20 @@ os.environ.setdefault("MONGODB_URI", "mongodb://localhost:27017/")
 import pytest
 from bson import ObjectId
 
-from config import AppSettings
-from dependencies import Entitled, get_current_user
-from dependencies.auth import CurrentUser
-from middleware.error_handler import register_error_handlers
-from middleware.rate_limiter import (
+from app.config import AppSettings
+from app.dependencies import Entitled, get_current_user
+from app.dependencies.auth import CurrentUser
+from app.middleware.error_handler import register_error_handlers
+from app.middleware.rate_limiter import (
     Limits,
     RateLimitHeadersMiddleware,
     limiter,
     plan_scaled,
     rate_limit_key,
 )
-from routes.health_routes import router as health_router
-from services.entitlements import for_plan
-from services.features.catalog import Plan
+from app.routes.health_routes import router as health_router
+from app.services.entitlements import for_plan
+from app.services.features.catalog import Plan
 
 _STATIC_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static"

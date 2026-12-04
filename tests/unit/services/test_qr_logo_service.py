@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from bson import ObjectId
 
-from errors import NotFoundError, ValidationError
-from schemas.models.qr_style import QrLogoDoc
-from services.qr_logo_service import QrLogoService
+from app.errors import NotFoundError, ValidationError
+from app.schemas.models.qr_style import QrLogoDoc
+from app.services.qr_logo_service import QrLogoService
 
 USER = ObjectId()
 LOGO = QrLogoDoc(id="abc", url="https://r2/abc.png", name="mark")

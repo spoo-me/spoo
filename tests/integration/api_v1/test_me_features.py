@@ -6,15 +6,15 @@ from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 
-from dependencies import (
+from app.dependencies import (
     get_current_user,
     get_entitlements,
     get_feature_flag_service,
     require_auth,
     require_jwt,
 )
-from services.entitlements import for_plan
-from services.feature_flag_service import (
+from app.services.entitlements import for_plan
+from app.services.feature_flag_service import (
     AB_TESTING_FLAG,
     CUSTOM_DOMAINS_FLAG,
     EXPOSED_FEATURES,
@@ -23,7 +23,7 @@ from services.feature_flag_service import (
     WEBHOOKS_FLAG,
     FeatureFlagService,
 )
-from services.features.catalog import Plan
+from app.services.features.catalog import Plan
 
 from .conftest import _build_test_app, _make_api_key_doc, _make_user
 

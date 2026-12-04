@@ -31,16 +31,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pymongo import AsyncMongoClient
 from redis.asyncio import Redis
 
-from config import AppSettings
-from dependencies.wiring import build_r2_storage
-from infrastructure.cache.url_cache import UrlCache
-from infrastructure.cloudflare_kv import CloudflareKVClient
-from infrastructure.http_client import HttpClient
-from repositories.blocked_image_hash_repository import BlockedImageHashRepository
-from repositories.csam_incident_repository import CsamIncidentRepository
-from repositories.url_repository import UrlRepository
-from repositories.user_repository import UserRepository
-from services.csam_takedown_service import CsamTakedownService
+from app.config import AppSettings
+from app.dependencies.wiring import build_r2_storage
+from app.infrastructure.cache.url_cache import UrlCache
+from app.infrastructure.cloudflare_kv import CloudflareKVClient
+from app.infrastructure.http_client import HttpClient
+from app.repositories.blocked_image_hash_repository import BlockedImageHashRepository
+from app.repositories.csam_incident_repository import CsamIncidentRepository
+from app.repositories.url_repository import UrlRepository
+from app.repositories.user_repository import UserRepository
+from app.services.csam_takedown_service import CsamTakedownService
 
 
 async def _run(args: argparse.Namespace) -> int:

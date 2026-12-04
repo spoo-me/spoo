@@ -8,18 +8,18 @@ from unittest.mock import AsyncMock, MagicMock
 
 from fastapi.testclient import TestClient
 
-from config import AppSettings
-from dependencies import (
+from app.config import AppSettings
+from app.dependencies import (
     get_click_sink,
     get_entitlement_service,
     get_redis,
     get_settings,
     get_url_service,
 )
-from routes.internal_routes import router
-from services.edge_cache.clicks import sign
-from services.entitlements.resolver import for_plan
-from services.features.catalog import Plan
+from app.routes.internal_routes import router
+from app.services.edge_cache.clicks import sign
+from app.services.entitlements.resolver import for_plan
+from app.services.features.catalog import Plan
 from tests.conftest import build_test_app
 from tests.factories import make_url_cache
 

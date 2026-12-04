@@ -6,9 +6,9 @@ from datetime import datetime, timezone
 
 from bson import ObjectId
 
-from schemas.models.entitlement_override import EntitlementOverrideDoc, OverrideKind
-from services.entitlements.resolver import ANONYMOUS, Resolved, for_plan, resolve
-from services.features.catalog import FEATURES, UNLIMITED, Plan, plan_defaults
+from app.schemas.models.entitlement_override import EntitlementOverrideDoc, OverrideKind
+from app.services.entitlements.resolver import ANONYMOUS, Resolved, for_plan, resolve
+from app.services.features.catalog import FEATURES, UNLIMITED, Plan, plan_defaults
 
 UID = ObjectId()
 

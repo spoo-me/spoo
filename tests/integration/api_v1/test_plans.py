@@ -7,7 +7,12 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from services.features.catalog import Plan, bool_features, int_features, plan_defaults
+from app.services.features.catalog import (
+    Plan,
+    bool_features,
+    int_features,
+    plan_defaults,
+)
 
 from .conftest import _build_test_app
 

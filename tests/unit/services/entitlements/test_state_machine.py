@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from errors import InvalidTransitionError
-from schemas.models.subscription import SubscriptionStatus as S
-from services.entitlements.state_machine import (
+from app.errors import InvalidTransitionError
+from app.schemas.models.subscription import SubscriptionStatus as S
+from app.services.entitlements.state_machine import (
     SubscriptionEvent as E,
 )
-from services.entitlements.state_machine import (
+from app.services.entitlements.state_machine import (
     is_noop,
     next_status,
 )

@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from errors import RateLimitError
-from schemas.dto.requests.clicks import ClickFilters
-from services.click import live_stream
-from services.click.live import presence_key, stream_key
-from services.click.live_stream import (
+from app.errors import RateLimitError
+from app.schemas.dto.requests.clicks import ClickFilters
+from app.services.click import live_stream
+from app.services.click.live import presence_key, stream_key
+from app.services.click.live_stream import (
     LiveClickStream,
     format_event,
     slots_key,

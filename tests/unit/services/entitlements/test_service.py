@@ -8,16 +8,16 @@ from unittest.mock import AsyncMock
 import pytest
 from bson import ObjectId
 
-from errors import InvalidTransitionError
-from schemas.models.entitlement_override import EntitlementOverrideDoc, OverrideKind
-from schemas.models.subscription import (
+from app.errors import InvalidTransitionError
+from app.schemas.models.entitlement_override import EntitlementOverrideDoc, OverrideKind
+from app.schemas.models.subscription import (
     SubscriptionDoc,
     SubscriptionKind,
     SubscriptionProvider,
     SubscriptionStatus,
 )
-from services.entitlements import EntitlementService, SubscriptionEvent, for_plan
-from services.features.catalog import Plan, plan_defaults
+from app.services.entitlements import EntitlementService, SubscriptionEvent, for_plan
+from app.services.features.catalog import Plan, plan_defaults
 
 UID = ObjectId()
 NOW = datetime(2026, 9, 4, 12, 0, tzinfo=timezone.utc)

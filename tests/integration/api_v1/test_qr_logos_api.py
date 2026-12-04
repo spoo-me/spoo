@@ -10,15 +10,15 @@ from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 
-from dependencies import (
+from app.dependencies import (
     get_current_user,
     get_feature_flag_service,
     get_qr_logo_service,
     get_url_service,
     require_jwt,
 )
-from errors import ValidationError
-from schemas.models.qr_style import QrLogoDoc, QrStyle
+from app.errors import ValidationError
+from app.schemas.models.qr_style import QrLogoDoc, QrStyle
 
 from .conftest import _build_test_app, _make_url_doc, _make_user
 from .test_meta_tags_api import _flag_svc

@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock
 import pytest
 from bson import ObjectId
 
-from schemas.enums.webhook import EndpointDisabledReason, WebhookStatus
-from schemas.models.api_key import ApiKeyDoc
-from schemas.models.custom_domain import CustomDomainDoc
-from schemas.models.webhook import WebhookEndpointDoc
-from services.entitlements import for_plan
-from services.entitlements.over_limit import OverLimitService, split_newest
-from services.features.catalog import Plan, plan_defaults
+from app.schemas.enums.webhook import EndpointDisabledReason, WebhookStatus
+from app.schemas.models.api_key import ApiKeyDoc
+from app.schemas.models.custom_domain import CustomDomainDoc
+from app.schemas.models.webhook import WebhookEndpointDoc
+from app.services.entitlements import for_plan
+from app.services.entitlements.over_limit import OverLimitService, split_newest
+from app.services.features.catalog import Plan, plan_defaults
 
 UID = ObjectId()
 T0 = datetime(2026, 1, 1, tzinfo=timezone.utc)

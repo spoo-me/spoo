@@ -11,8 +11,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from errors import AuthenticationError, BillingProviderError
-from services.billing.paddle import PaddleProvider
+from app.errors import AuthenticationError, BillingProviderError
+from app.services.billing.paddle import PaddleProvider
 
 SECRET = "pdl_ntfset_test_secret"
 NOW = 1_800_000_000

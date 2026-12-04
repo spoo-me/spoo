@@ -13,18 +13,18 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from bson import ObjectId
 
-from errors import ValidationError
-from infrastructure.storage.r2 import R2StorageClient, is_r2_dev_url
-from schemas.models.qr_style import QrLogoDoc
-from schemas.models.user import ProfilePicture, UserStatus
-from services.csam_takedown_service import (
+from app.errors import ValidationError
+from app.infrastructure.storage.r2 import R2StorageClient, is_r2_dev_url
+from app.schemas.models.qr_style import QrLogoDoc
+from app.schemas.models.user import ProfilePicture, UserStatus
+from app.services.csam_takedown_service import (
     CsamTakedownService,
     parse_r2_asset_target,
 )
-from services.meta_tags.images import ingest_meta_image
-from services.meta_tags.validator import MetaImageValidator
-from services.profile_picture_service import ProfilePictureService
-from services.qr_logo_service import QrLogoService
+from app.services.meta_tags.images import ingest_meta_image
+from app.services.meta_tags.validator import MetaImageValidator
+from app.services.profile_picture_service import ProfilePictureService
+from app.services.qr_logo_service import QrLogoService
 
 OWNER = ObjectId("aaaaaaaaaaaaaaaaaaaaaaaa")
 LINK_ID = ObjectId("bbbbbbbbbbbbbbbbbbbbbbbb")
@@ -191,7 +191,7 @@ class TestHashBlocklistGates:
         fetched = SimpleNamespace(data=data, content_type="image/png")
 
         with patch(
-            "services.meta_tags.validator.fetch_public_image",
+            "app.services.meta_tags.validator.fetch_public_image",
             AsyncMock(return_value=fetched),
         ):
             await validator.consume(
@@ -505,7 +505,7 @@ class TestCsamRepositoryAndCli:
     async def test_url_repo_remediates_qr_logo_field_and_cross_account_sha256(self):
         from datetime import datetime, timezone
 
-        from repositories.url_repository import UrlRepository
+        from app.repositories.url_repository import UrlRepository
         from tests.fake_mongo import FakeCollection
 
         col = FakeCollection("urlsV2")
@@ -567,7 +567,7 @@ class TestCsamRepositoryAndCli:
         from unittest.mock import patch
 
         import scripts.csam_takedown as cli
-        from services.csam_takedown_service import CsamTakedownResult
+        from app.services.csam_takedown_service import CsamTakedownResult
 
         fake_mongo = MagicMock()
         fake_mongo.close = AsyncMock()

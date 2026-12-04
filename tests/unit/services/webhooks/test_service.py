@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 from bson import ObjectId
 
-from errors import PlanRequiredError, ValidationError
-from schemas.enums.webhook import EndpointDisabledReason, WebhookStatus
-from schemas.models.webhook import WebhookEndpointDoc
-from services.webhooks.service import _status_transition
+from app.errors import PlanRequiredError, ValidationError
+from app.schemas.enums.webhook import EndpointDisabledReason, WebhookStatus
+from app.schemas.models.webhook import WebhookEndpointDoc
+from app.services.webhooks.service import _status_transition
 
 
 def _endpoint(

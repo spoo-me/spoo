@@ -8,16 +8,16 @@ from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 
-from dependencies import (
+from app.dependencies import (
     get_current_user,
     get_entitlement_service,
     get_entitlements,
     get_feature_flag_service,
     require_jwt,
 )
-from schemas.models.subscription import SubscriptionKind, SubscriptionStatus
-from services.entitlements import Resolved, for_plan
-from services.features.catalog import Plan, int_features, plan_defaults
+from app.schemas.models.subscription import SubscriptionKind, SubscriptionStatus
+from app.services.entitlements import Resolved, for_plan
+from app.services.features.catalog import Plan, int_features, plan_defaults
 
 from .conftest import _build_test_app, _make_user
 from .test_me_features import _flag_svc
@@ -118,7 +118,7 @@ def test_plan_kind_is_serialized():
 def test_version_header_is_set_from_the_dependency():
     """Through the real dependency: the service resolves, the dependency
     stores the version, the middleware emits it."""
-    from middleware.entitlements import HEADER, EntitlementsVersionMiddleware
+    from app.middleware.entitlements import HEADER, EntitlementsVersionMiddleware
 
     user = _make_user()
     resolved = for_plan(Plan.PRO, version=5)
@@ -201,7 +201,7 @@ def test_over_limit_lists_paused_items_per_limit():
 
 
 def _onboarding_client(plan: Plan) -> tuple[TestClient, AsyncMock]:
-    from dependencies import get_user_repo
+    from app.dependencies import get_user_repo
 
     user = _make_user()
     repo = AsyncMock()

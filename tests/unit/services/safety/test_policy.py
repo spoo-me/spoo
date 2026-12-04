@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from schemas.enums.safety import VerdictTier
-from services.safety.policy import UrlPolicyService
-from services.safety.providers import (
+from app.schemas.enums.safety import VerdictTier
+from app.services.safety.policy import UrlPolicyService
+from app.services.safety.providers import (
     BlockedPatternProvider,
     FeedDomainProvider,
     ProviderVerdict,
@@ -171,7 +171,7 @@ class TestPublicMessageOverride:
 
 class TestRedirectProbe:
     def _policy(self, *, contains: bool):
-        from services.safety.policy import UrlPolicyService
+        from app.services.safety.policy import UrlPolicyService
 
         feed_repo = AsyncMock()
         feed_repo.contains = AsyncMock(return_value=contains)
@@ -200,7 +200,7 @@ class TestRedirectProbe:
 
     @pytest.mark.asyncio
     async def test_missing_deps_degrade_to_a_noop(self):
-        from services.safety.policy import UrlPolicyService
+        from app.services.safety.policy import UrlPolicyService
 
         policy = UrlPolicyService([], blocked_self_domains=["spoo.me"])
         await policy.record_create("https://t.co/AbCdEf")

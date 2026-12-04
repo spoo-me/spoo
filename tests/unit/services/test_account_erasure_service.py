@@ -11,17 +11,17 @@ os.environ.setdefault("MONGODB_URI", "mongodb://localhost:27017/")
 
 from bson import ObjectId
 
-from errors import R2StorageError
-from services.account_erasure_service import (
+from app.errors import R2StorageError
+from app.services.account_erasure_service import (
     ERASURE_SWEEP_TASK,
     AccountErasureService,
     NoopErasureMailer,
     NoopPostHogEraser,
     erasure_sweep_task,
 )
-from services.image_ingest import owner_key_prefix
-from services.scheduler.tasks import build_task_registry
-from services.url_service import OwnerUrlErasure
+from app.services.image_ingest import owner_key_prefix
+from app.services.scheduler.tasks import build_task_registry
+from app.services.url_service import OwnerUrlErasure
 
 UID = ObjectId("aaaaaaaaaaaaaaaaaaaaaaaa")
 UID2 = ObjectId("bbbbbbbbbbbbbbbbbbbbbbbb")
@@ -584,13 +584,13 @@ class TestErasureSweepTask:
 
 @pytest.mark.asyncio
 async def test_erase_cancels_live_paddle_subscription_before_deleting():
-    from schemas.models.subscription import (
+    from app.schemas.models.subscription import (
         SubscriptionDoc,
         SubscriptionKind,
         SubscriptionProvider,
         SubscriptionStatus,
     )
-    from services.billing.port import ProviderSubscription
+    from app.services.billing.port import ProviderSubscription
 
     stubs = Stubs()
     stubs.subscription_repo.find_by_user = AsyncMock(
@@ -622,8 +622,8 @@ async def test_erase_cancels_live_paddle_subscription_before_deleting():
 
 @pytest.mark.asyncio
 async def test_erase_aborts_if_paddle_cancel_fails():
-    from errors import BillingProviderError
-    from schemas.models.subscription import (
+    from app.errors import BillingProviderError
+    from app.schemas.models.subscription import (
         SubscriptionDoc,
         SubscriptionKind,
         SubscriptionProvider,

@@ -9,9 +9,9 @@ import pytest
 from bson import ObjectId
 from pymongo.errors import PyMongoError
 
-from repositories.blocked_image_hash_repository import BlockedImageHashRepository
-from repositories.csam_incident_repository import CsamIncidentRepository
-from repositories.user_repository import UserRepository
+from app.repositories.blocked_image_hash_repository import BlockedImageHashRepository
+from app.repositories.csam_incident_repository import CsamIncidentRepository
+from app.repositories.user_repository import UserRepository
 from tests.fake_mongo import FakeCollection
 
 
