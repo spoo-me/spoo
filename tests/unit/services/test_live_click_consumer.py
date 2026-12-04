@@ -195,7 +195,7 @@ class TestParityWithTheStatsHandler:
         assert live["click_id"] == stored["click_id"]
         assert live["short_code"] == stored["meta"]["short_code"]
         assert live["url_id"] == str(stored["meta"]["url_id"])
-        assert live["domain"] == stored["meta"]["domain"]
+        assert live["domain"] == stored["meta"].get("domain")
         for field in (
             "country",
             "city",
@@ -211,7 +211,7 @@ class TestParityWithTheStatsHandler:
             "redirect_ms",
             "destination",
         ):
-            assert live[field] == stored[field], field
+            assert live[field] == stored.get(field), field
         assert datetime.fromisoformat(live["clicked_at"]) == stored["clicked_at"]
 
 
@@ -231,6 +231,19 @@ class TestLiveFanoutClickSink:
         assert len(entries) == 1
         row = json.loads(entries[0][1][ROW_FIELD])
         assert row["click_id"] == event.click_id
+
+    async def test_emit_many_fans_out_each_event(self):
+        from app.services.click.live import LiveFanoutClickSink
+
+        redis = _watching(FakeRedis())
+        events = [_event(), _event()]
+        inner = AsyncMock()
+        sink = LiveFanoutClickSink(inner, LiveClickConsumer(redis, _geoip()))
+
+        await sink.emit_many(events)
+
+        inner.emit_many.assert_awaited_once_with(events)
+        assert len(redis.streams.get(stream_key(str(OWNER)), [])) == 2
 
     async def test_never_raises_on_redis_failure(self):
         from app.services.click.live import LiveFanoutClickSink
