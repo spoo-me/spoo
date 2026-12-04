@@ -213,3 +213,32 @@ class TestParityWithTheStatsHandler:
         ):
             assert live[field] == stored[field], field
         assert datetime.fromisoformat(live["clicked_at"]) == stored["clicked_at"]
+
+
+class TestLiveFanoutClickSink:
+    async def test_emits_inner_then_publishes_when_viewer_present(self):
+        from services.click.live import ROW_FIELD, LiveFanoutClickSink
+
+        redis = _watching(FakeRedis())
+        event = _event()
+        inner = AsyncMock()
+        sink = LiveFanoutClickSink(inner, LiveClickConsumer(redis, _geoip()))
+
+        await sink.emit(event)
+
+        inner.emit.assert_awaited_once_with(event)
+        entries = redis.streams.get(stream_key(str(OWNER)), [])
+        assert len(entries) == 1
+        row = json.loads(entries[0][1][ROW_FIELD])
+        assert row["click_id"] == event.click_id
+
+    async def test_never_raises_on_redis_failure(self):
+        from services.click.live import LiveFanoutClickSink
+
+        redis = AsyncMock()
+        redis.exists.side_effect = RuntimeError("redis down")
+        inner = AsyncMock()
+        sink = LiveFanoutClickSink(inner, LiveClickConsumer(redis, _geoip()))
+
+        await sink.emit(_event())
+        inner.emit.assert_awaited_once()

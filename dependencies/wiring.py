@@ -88,6 +88,7 @@ from services.bulk_url_service import BulkUrlService
 from services.cf_saas_backend import CfSaasBackend
 from services.click import ClickService, LegacyClickHandler, V2ClickHandler
 from services.click.history import ClickHistoryService
+from services.click.live import LiveClickConsumer, LiveFanoutClickSink
 from services.click.live_stream import LiveClickStream
 from services.click.sinks import InlineSink, RedisStreamSink
 from services.contact_service import ContactService
@@ -1066,6 +1067,18 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
             webhook_dispatcher,
             app.state.geoip,
             settings.system_default_domain,
+        )
+
+    # Mirror WebhookFanoutClickSink so inline click tracking also feeds
+    # live SSE viewers when REDIS_URI is configured without a click worker.
+    if (
+        redis_client is not None
+        and app.state.live_click_stream is not None
+        and not isinstance(app.state.click_sink, RedisStreamSink)
+    ):
+        app.state.click_sink = LiveFanoutClickSink(
+            app.state.click_sink,
+            LiveClickConsumer(redis_client, app.state.geoip),
         )
 
     # ── Custom-domains feature ───────────────────────────────────────

@@ -83,11 +83,27 @@ class LiveClickConsumer:
                 error_type=type(exc).__name__,
             )
 
+    async def publish(self, event: ClickEvent) -> None:
+        """Best-effort publish for an already-parsed ClickEvent. Never raises."""
+        try:
+            await self._publish_event(event)
+        except Exception as exc:
+            log.warning(
+                "live_click_failed",
+                error=str(exc),
+                error_type=type(exc).__name__,
+            )
+
     async def _consume(self, payload: Any) -> None:
         if self._redis is None:
             return
         event = click_event_from_payload(payload)
         if event is None:
+            return
+        await self._publish_event(event)
+
+    async def _publish_event(self, event: ClickEvent) -> None:
+        if self._redis is None:
             return
         owner_id = event.url.owner_id
         if not owner_id or owner_id == str(ANONYMOUS_OWNER_ID):
@@ -141,3 +157,20 @@ class LiveClickConsumer:
             self._present.clear()
         self._present[owner_id] = (present, now + _PRESENCE_CACHE_SECONDS)
         return present
+
+
+class LiveFanoutClickSink:
+    """Wrap an inline click sink so live SSE viewers receive clicks when
+    CLICK_EVENTS_SINK=inline (or stream mode degrades to inline).
+
+    Tracking runs first; live publish is best-effort and never raises past
+    the inner sink.
+    """
+
+    def __init__(self, inner: Any, consumer: LiveClickConsumer) -> None:
+        self._inner = inner
+        self._consumer = consumer
+
+    async def emit(self, event: ClickEvent) -> None:
+        await self._inner.emit(event)
+        await self._consumer.publish(event)
