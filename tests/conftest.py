@@ -95,6 +95,7 @@ def build_test_app(
         app.state.page_layout_service = AsyncMock()
         app.state.oauth_service = AsyncMock()
         app.state.profile_picture_service = AsyncMock()
+        app.state.qr_logo_service = AsyncMock()
         app.state.contact_service = AsyncMock()
         app.state.click_service = AsyncMock()
         app.state.click_sink = AsyncMock()

@@ -235,3 +235,16 @@ class UserRepository(BaseRepository[UserDoc]):
         can never hard-delete a live account.
         """
         return await self._delete({"_id": user_id, "status": UserStatus.ERASING.value})
+
+    async def add_qr_logo(
+        self, user_id: ObjectId, logo: dict[str, object], *, max_logos: int
+    ) -> bool:
+        """Atomically push a QR logo unless its id already exists or cap is reached."""
+        return await self._update(
+            {
+                "_id": user_id,
+                "qr_logos.id": {"$ne": logo["id"]},
+                f"qr_logos.{max_logos - 1}": {"$exists": False},
+            },
+            {"$push": {"qr_logos": logo}},
+        )

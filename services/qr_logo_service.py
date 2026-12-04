@@ -81,9 +81,18 @@ class QrLogoService:
             key, decoded.data, content_type=decoded.content_type
         )
         logo = QrLogoDoc(id=digest, url=url, name=name)
-        await self._user_repo.update(
-            user_id, {"$push": {"qr_logos": logo.model_dump()}}
+        added = await self._user_repo.add_qr_logo(
+            user_id, logo.model_dump(), max_logos=MAX_LOGOS
         )
+        if not added:
+            refreshed = await self.list(user_id)
+            duplicate = next((item for item in refreshed if item.id == digest), None)
+            if duplicate is not None:
+                return duplicate
+            raise ValidationError(
+                f"You can keep up to {MAX_LOGOS} logos; remove one first",
+                field="image",
+            )
         log.info(
             "qr_logo_uploaded",
             user_id=str(user_id),

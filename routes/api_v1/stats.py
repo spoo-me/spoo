@@ -51,26 +51,27 @@ async def stats_v1(
 ) -> StatsResponse:
     """Get aggregated click statistics across all URLs you own.
 
-        Retrieve click analytics with flexible grouping, filtering, and
-        time-range options.
+    Retrieve click analytics with flexible grouping, filtering, and
+    time-range options.
 
-        **Authentication**: Required.
+    **Authentication**: Required.
 
-        **API Key Scope**: `stats:read`, `urls:read`, or `admin:all`
+    **API Key Scope**: `stats:read`, `urls:read`, or `admin:all`
 
-        **Rate Limits**: 60/min, 5,000/day
+    **Rate Limits**: 60/min, 5,000/day
 
-        **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,
+    **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,
     `city`, `referrer`, `short_code`, `trigger`, `utm_source`,
-        `utm_medium`, `utm_campaign`, `variant`
+    `utm_medium`, `utm_campaign`, `variant`. Note: `trigger` (`qr` vs `link`)
+    is derived from the `?qr=1` query parameter and is self-reported.
 
-        **Metrics**: `clicks`, `unique_clicks`
+    **Metrics**: `clicks`, `unique_clicks`
 
-        **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,
+    **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,
     `referrer`, `short_code`, `trigger`, `url_id`, `variant`, or the `utm_*`
-        tags using query params or a JSON `filters` object. Filters slice your own aggregate —
-        `url_id` values you do not own simply match nothing. For statistics on
-        a single link, prefer `GET /stats/links/{url_id}`.
+    tags using query params or a JSON `filters` object. Filters slice your own aggregate —
+    `url_id` values you do not own simply match nothing. For statistics on
+    a single link, prefer `GET /stats/links/{url_id}`.
     """
     result = await stats_service.query(
         query,
@@ -101,33 +102,34 @@ async def link_stats_v1(
 ) -> LinkStatsResponse:
     """Get click statistics for a single URL you own.
 
-        The same aggregated analytics as `GET /stats`, pre-scoped to one link —
-        the response additionally echoes the link's `url_id` and `alias`.
-        Custom-domain links are safe here: clicks are matched by URL id, so a
-        same-alias link on another domain can never bleed in.
+    The same aggregated analytics as `GET /stats`, pre-scoped to one link —
+    the response additionally echoes the link's `url_id` and `alias`.
+    Custom-domain links are safe here: clicks are matched by URL id, so a
+    same-alias link on another domain can never bleed in.
 
-        **Authentication**: Required — you must own the URL.
+    **Authentication**: Required — you must own the URL.
 
-        **API Key Scope**: `stats:read`, `urls:read`, or `admin:all`
+    **API Key Scope**: `stats:read`, `urls:read`, or `admin:all`
 
-        **Rate Limits**: 60/min, 5,000/day
+    **Rate Limits**: 60/min, 5,000/day
 
-        **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,
+    **Grouping Dimensions**: `time`, `browser`, `os`, `device`, `country`,
     `city`, `referrer`, `trigger`, `utm_source`, `utm_medium`,
-        `utm_campaign`, `variant`
+    `utm_campaign`, `variant`. Note: `trigger` (`qr` vs `link`) is derived
+    from the `?qr=1` query parameter and is self-reported.
 
-        **Metrics**: `clicks`, `unique_clicks`
+    **Metrics**: `clicks`, `unique_clicks`
 
-        **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,
+    **Filtering**: Filter by `browser`, `os`, `device`, `country`, `city`,
     `referrer`, `trigger`, `variant`, or the `utm_*` tags using query params or a
-        JSON `filters` object. Link-identity filters (`short_code`, `url_id`) do not exist
-        here — the path already selects the link.
+    JSON `filters` object. Link-identity filters (`short_code`, `url_id`) do not exist
+    here — the path already selects the link.
 
-        **Errors**:
+    **Errors**:
 
-        - `400` — malformed id (not a valid ObjectId)
-        - `404` — no URL with that id in your account. A URL owned by someone
-          else answers identically; this endpoint never confirms foreign ids.
+    - `400` — malformed id (not a valid ObjectId)
+    - `404` — no URL with that id in your account. A URL owned by someone
+      else answers identically; this endpoint never confirms foreign ids.
     """
     oid = parse_url_id(url_id)
     url = await url_service.get_owned(oid, user.user_id)
