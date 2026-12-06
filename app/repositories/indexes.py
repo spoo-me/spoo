@@ -202,6 +202,7 @@ async def ensure_indexes(
     await subscriptions_col.create_index([("status", 1), ("current_period_end", 1)])
     await subscriptions_col.create_index([("status", 1), ("prepaid_until", 1)])
     await subscriptions_col.create_index([("status", 1), ("grace_until", 1)])
+    await subscriptions_col.create_index([("status", 1), ("updated_at", 1)])
     overrides_col = db["entitlement_overrides"]
     await overrides_col.create_index([("user_id", 1), ("key", 1)], unique=True)
     await overrides_col.create_index([("expires_at", 1)], sparse=True)
@@ -209,6 +210,8 @@ async def ensure_indexes(
     await ent_events_col.create_index([("user_id", 1), ("at", -1)])
     # The lifecycle tick sweeps recent override writes by kind and time.
     await ent_events_col.create_index([("kind", 1), ("at", -1)])
+    # Supports has_reminder dedupe lookups on (user_id, kind, period).
+    await ent_events_col.create_index([("user_id", 1), ("kind", 1), ("period", 1)])
     # The dedupe: a webhook delivery is handled once because this insert
     # either lands or raises DuplicateKeyError.
     billing_events_col = db["billing_events"]

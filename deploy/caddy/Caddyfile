@@ -142,7 +142,7 @@ spoo.me, www.spoo.me {
 		path /product /product/*
 		path /testimonials /testimonials/*
 		path /tools /tools/*
-		path /login /signup /forgot-password
+		path /login /signup /forgot-password /restore-account
 		path /onboarding /onboarding/*
 		path /privacy /terms /legal
 		path /relay/*
@@ -233,7 +233,7 @@ Disallow: /" 200
 		path /apps /apps/*
 		path /testimonials /testimonials/*
 		path /tools /tools/*
-		path /login /signup /forgot-password
+		path /login /signup /forgot-password /restore-account
 		path /onboarding /onboarding/*
 		path /privacy /terms /legal
 		path /relay/*

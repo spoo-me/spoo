@@ -14,6 +14,7 @@ from app.infrastructure.email.zeptomail import ZeptoMailProvider
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[3] / "app" / "templates" / "emails"
 STATIC_IMAGES_DIR = Path(__file__).resolve().parents[3] / "app" / "static" / "images"
+CADDYFILE_PATH = Path(__file__).resolve().parents[3] / "deploy" / "caddy" / "Caddyfile"
 IMG_SRC_RE = re.compile(r'<img[^>]+src="([^"]+)"')
 
 ALL_SENDABLE_TEMPLATES = [
@@ -131,7 +132,9 @@ ALL_SENDABLE_TEMPLATES = [
 ]
 
 
-def _make_provider() -> tuple[ZeptoMailProvider, MagicMock]:
+def _make_provider(
+    app_url: str = "https://spoo.me",
+) -> tuple[ZeptoMailProvider, MagicMock]:
     http = MagicMock()
     http.post = AsyncMock(return_value=MagicMock(status_code=200))
     provider = ZeptoMailProvider(
@@ -141,7 +144,7 @@ def _make_provider() -> tuple[ZeptoMailProvider, MagicMock]:
             zepto_from_name="spoo.me",
         ),
         http_client=http,
-        app_url="https://spoo.me",
+        app_url=app_url,
     )
     return provider, http
 
@@ -164,6 +167,15 @@ def test_template_renders_clean_modern_html(template_name, context, expected_sni
     assert 'name="color-scheme" content="light dark"' in html
     assert 'name="supported-color-schemes" content="light dark"' in html
     assert "@media (prefers-color-scheme: dark)" in html
+    assert "[data-ogsc]" in html
+    assert "[data-ogsb]" in html
+    assert "<!--[if mso]>" in html
+    assert 'width="560"' in html
+    if 'class="btn-primary"' in html:
+        assert 'bgcolor="#111113"' in html
+        assert "mso-padding-alt:" in html
+    if template_name == "deletion_completed.html":
+        assert "icon-box-danger" in html
     assert "netlify.app" not in html
     assert "new.email" not in html
     srcs = IMG_SRC_RE.findall(html)
@@ -209,6 +221,28 @@ def test_template_renders_clean_modern_html(template_name, context, expected_sni
                 "grace_days": 14,
                 "scheduled_cancel": False,
                 "domains": ["<script>evil.com</script>"],
+            },
+        ),
+        (
+            "deletion_requested.html",
+            {
+                "purge_date": "<script>x</script>",
+                "restore_url": "https://spoo.me/restore-account?token=<b>A</b>",
+            },
+        ),
+        (
+            "plan_grace_started.html",
+            {
+                "grace_date": "<script>x</script>",
+                "grace_days": 14,
+                "domains": ["<svg/onload=1>"],
+            },
+        ),
+        (
+            "plan_lapsed.html",
+            {
+                "lapsed_date": "<script>x</script>",
+                "domains": ["<b>A</b>"],
             },
         ),
     ],
@@ -258,3 +292,64 @@ async def test_provider_methods_contain_no_em_or_en_dashes():
             assert "\u2013" not in payload[field]
             assert "netlify.app" not in payload[field]
             assert "new.email" not in payload[field]
+
+
+async def test_trailing_slash_app_url_never_produces_double_slashes():
+    provider, http = _make_provider(app_url="https://spoo.me///")
+    purge_at = datetime(2026, 8, 26, 14, 3, tzinfo=timezone.utc)
+    calls = [
+        provider.send_welcome_email("a@example.com", "Alex"),
+        provider.send_deletion_requested("a@example.com", purge_at, restore_token="t"),
+        provider.send_html(
+            "a@example.com",
+            "Welcome to spoo.me Pro",
+            "welcome_pro.html",
+            {"user_name": "Alex"},
+            "Welcome",
+        ),
+    ]
+    for coro in calls:
+        assert await coro is True
+        payload = http.post.call_args.kwargs["json"]
+        for field in ("htmlbody", "textbody"):
+            assert "https://spoo.me//" not in payload[field]
+            assert "//static/" not in payload[field]
+            assert "//dashboard" not in payload[field]
+            assert "//restore-account" not in payload[field]
+
+
+async def test_send_html_populates_to_name_from_context():
+    provider, http = _make_provider()
+    assert (
+        await provider.send_html(
+            "a@example.com",
+            "Welcome to spoo.me Pro",
+            "welcome_pro.html",
+            {"user_name": "Alex"},
+            "Welcome",
+        )
+        is True
+    )
+    payload = http.post.call_args.kwargs["json"]
+    assert payload["to"][0]["email_address"]["name"] == "Alex"
+
+    assert (
+        await provider.send_html(
+            "b@example.com",
+            "Welcome to spoo.me Pro",
+            "welcome_pro.html",
+            {"user_name": None},
+            "Welcome",
+        )
+        is True
+    )
+    payload = http.post.call_args.kwargs["json"]
+    assert payload["to"][0]["email_address"]["name"] == "b@example.com"
+
+
+def test_caddyfile_routes_restore_account_to_next_in_prod_and_beta():
+    caddy = CADDYFILE_PATH.read_text()
+    next_blocks = re.findall(r"@next\s*\{([^}]*)\}", caddy, re.DOTALL)
+    assert len(next_blocks) == 2
+    for block in next_blocks:
+        assert "/restore-account" in block

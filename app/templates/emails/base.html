@@ -152,6 +152,7 @@
                 border-color: #4c1d95 !important;
                 color: #c4b5fd !important;
             }
+            .btn-primary-cell,
             .btn-primary {
                 background-color: #f4f4f5 !important;
                 border-color: #f4f4f5 !important;
@@ -164,7 +165,132 @@
                 border-bottom-color: #27272a !important;
             }
         }
+
+        [data-ogsc] body,
+        [data-ogsb] body,
+        [data-ogsc] .email-bg,
+        [data-ogsb] .email-bg {
+            background-color: #0e0e10 !important;
+            color: #f4f4f5 !important;
+        }
+        [data-ogsc] .email-card,
+        [data-ogsb] .email-card {
+            background-color: #161619 !important;
+            border-color: #27272a !important;
+            box-shadow: none !important;
+        }
+        [data-ogsc] .email-header-border,
+        [data-ogsb] .email-header-border {
+            border-bottom-color: #232327 !important;
+        }
+        [data-ogsc] .logo-light,
+        [data-ogsb] .logo-light {
+            display: none !important;
+            max-height: 0 !important;
+            overflow: hidden !important;
+        }
+        [data-ogsc] .logo-dark,
+        [data-ogsb] .logo-dark {
+            display: inline-block !important;
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        [data-ogsc] .ink-primary,
+        [data-ogsb] .ink-primary {
+            color: #f4f4f5 !important;
+        }
+        [data-ogsc] .ink-body,
+        [data-ogsb] .ink-body {
+            color: #d4d4d8 !important;
+        }
+        [data-ogsc] .ink-muted,
+        [data-ogsb] .ink-muted,
+        [data-ogsc] .ink-subtle,
+        [data-ogsb] .ink-subtle {
+            color: #a1a1aa !important;
+        }
+        [data-ogsc] .link-accent,
+        [data-ogsb] .link-accent {
+            color: #a78bfa !important;
+        }
+        [data-ogsc] .surface-panel,
+        [data-ogsb] .surface-panel {
+            background-color: #1c1c20 !important;
+            border-color: #27272a !important;
+        }
+        [data-ogsc] .icon-box-neutral,
+        [data-ogsb] .icon-box-neutral {
+            background-color: #202026 !important;
+            border-color: #2e2e36 !important;
+        }
+        [data-ogsc] .icon-box-violet,
+        [data-ogsb] .icon-box-violet {
+            background-color: #221a35 !important;
+            border-color: #4c1d95 !important;
+        }
+        [data-ogsc] .icon-box-emerald,
+        [data-ogsb] .icon-box-emerald {
+            background-color: #0f2920 !important;
+            border-color: #14532d !important;
+        }
+        [data-ogsc] .icon-box-amber,
+        [data-ogsb] .icon-box-amber {
+            background-color: #291e0d !important;
+            border-color: #78350f !important;
+        }
+        [data-ogsc] .icon-box-danger,
+        [data-ogsb] .icon-box-danger {
+            background-color: #2a1417 !important;
+            border-color: #7f1d1d !important;
+        }
+        [data-ogsc] .social-pill,
+        [data-ogsb] .social-pill {
+            background-color: #1c1c20 !important;
+            border-color: #27272a !important;
+        }
+        [data-ogsc] .surface-alert,
+        [data-ogsb] .surface-alert {
+            background-color: #271518 !important;
+            border-color: #5c2026 !important;
+        }
+        [data-ogsc] .alert-title,
+        [data-ogsb] .alert-title {
+            color: #fecaca !important;
+        }
+        [data-ogsc] .alert-body,
+        [data-ogsb] .alert-body {
+            color: #fca5a5 !important;
+        }
+        [data-ogsc] .pill-pro,
+        [data-ogsb] .pill-pro {
+            background-color: #221a35 !important;
+            border-color: #4c1d95 !important;
+            color: #c4b5fd !important;
+        }
+        [data-ogsc] .btn-primary-cell,
+        [data-ogsb] .btn-primary-cell,
+        [data-ogsc] .btn-primary,
+        [data-ogsb] .btn-primary {
+            background-color: #f4f4f5 !important;
+            border-color: #f4f4f5 !important;
+            color: #111113 !important;
+        }
+        [data-ogsc] .btn-primary span,
+        [data-ogsb] .btn-primary span {
+            color: #111113 !important;
+        }
+        [data-ogsc] .row-border,
+        [data-ogsb] .row-border {
+            border-bottom-color: #27272a !important;
+        }
     </style>
+    <!--[if mso]>
+    <style type="text/css">
+        body, table, td, p, a, h1, span {
+            font-family: 'Segoe UI', Arial, Helvetica, sans-serif !important;
+        }
+    </style>
+    <![endif]-->
 </head>
 
 <body class="email-bg" style="margin:0;padding:0;background-color:#f6f6f8;color:#111113;font-family:-apple-system,BlinkMacSystemFont,'Geist','Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
@@ -176,15 +302,20 @@
     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-bg" style="background-color:#f6f6f8;width:100%;">
         <tbody>
             <tr>
-                <td align="center" class="email-outer" style="padding:40px 16px 36px 16px;">
+                <td align="center" class="email-outer" style="padding:40px 16px 36px 16px;font-family:-apple-system,BlinkMacSystemFont,'Geist','Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                    <!--[if mso]>
+                    <table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                    <td>
+                    <![endif]-->
                     <table role="presentation" align="center" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;margin:0 auto;">
                         <tbody>
                             <tr>
-                                <td>
+                                <td style="font-family:-apple-system,BlinkMacSystemFont,'Geist','Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
                                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-card" style="border-collapse:separate;border-spacing:0;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,0.04);">
                                         <tbody>
                                             <tr>
-                                                <td class="email-card-pad" style="padding:32px 36px 32px 36px;">
+                                                <td class="email-card-pad" style="padding:32px 36px 32px 36px;font-family:-apple-system,BlinkMacSystemFont,'Geist','Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
                                                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-header-border" style="border-bottom:1px solid #ececef;margin-bottom:28px;">
                                                         <tbody>
                                                             <tr>
@@ -199,7 +330,7 @@
                                                                                         <img class="logo-dark" src="{{ app_url }}/static/images/logo-white.png" alt="spoo.me" width="22" height="22" style="display:none;max-height:0;overflow:hidden;width:22px;height:22px;border:0;" />
                                                                                         <!--<![endif]-->
                                                                                     </td>
-                                                                                    <td valign="middle">
+                                                                                    <td valign="middle" style="font-family:-apple-system,BlinkMacSystemFont,'Geist','Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
                                                                                         <span class="ink-primary" style="font-size:15px;font-weight:600;letter-spacing:-0.025em;color:#111113;line-height:22px;">spoo.me</span>
                                                                                     </td>
                                                                                 </tr>
@@ -224,7 +355,7 @@
                             </tr>
 
                             <tr>
-                                <td align="center" class="email-footer-pad" style="padding:24px 16px 8px 16px;">
+                                <td align="center" class="email-footer-pad" style="padding:24px 16px 8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Geist','Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
                                     <table role="presentation" align="center" border="0" cellpadding="0" cellspacing="0" style="margin:0 auto 14px auto;">
                                         <tbody>
                                             <tr>
@@ -258,6 +389,11 @@
                             </tr>
                         </tbody>
                     </table>
+                    <!--[if mso]>
+                    </td>
+                    </tr>
+                    </table>
+                    <![endif]-->
                 </td>
             </tr>
         </tbody>

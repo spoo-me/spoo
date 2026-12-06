@@ -16,8 +16,9 @@ from __future__ import annotations
 import asyncio
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from bson import ObjectId
@@ -37,15 +38,17 @@ from app.repositories.billing_event_repository import BillingEventRepository
 from app.repositories.entitlement_event_repository import EntitlementEventRepository
 from app.repositories.subscription_repository import SubscriptionRepository
 from app.schemas.models.billing_event import BillingEventDoc, BillingEventOutcome
-from app.schemas.models.entitlement_event import (
-    EntitlementEventDoc,
-    EntitlementEventKind,
-)
 from app.schemas.models.subscription import (
     SubscriptionDoc,
     SubscriptionKind,
     SubscriptionProvider,
     SubscriptionStatus,
+)
+from app.services.billing.emails import (
+    BillingMailer,
+    send_payment_failed,
+    send_plan_cancelled,
+    send_welcome_pro,
 )
 from app.services.billing.port import (
     BillingProvider,
@@ -98,23 +101,13 @@ _LIVE_RECURRING = {
     SubscriptionStatus.CANCEL_AT_PERIOD_END,
 }
 _NOT_YET_APPLIED = {BillingEventOutcome.RECEIVED, BillingEventOutcome.FAILED}
-_WELCOME_PRIOR_STATUSES = {None, SubscriptionStatus.LAPSED}
-
-
-class BillingMailer(Protocol):
-    async def send_html(
-        self,
-        to_email: str,
-        subject: str,
-        template_name: str,
-        context: dict,
-        text_body: str,
-    ) -> bool: ...
-
-
-def _format_date(dt: datetime | None) -> str:
-    aware = as_aware_utc(dt)
-    return f"{aware:%B} {aware.day}, {aware.year}" if aware else ""
+_WELCOME_PRIOR_STATUSES = {None, SubscriptionStatus.LAPSED, SubscriptionStatus.GRACE}
+_MANUAL_UPGRADE_EVENTS = {
+    SubscriptionEvent.GRANTED,
+    SubscriptionEvent.PAYMENT_SUCCEEDED,
+    SubscriptionEvent.CANCEL_REVOKED,
+}
+_MailJob = Callable[[], Awaitable[bool]]
 
 
 class BillingService:
@@ -142,6 +135,25 @@ class BillingService:
         self._users = users
         self._entitlement_events = entitlement_events
         self._mailer = mailer
+        self._pending_mail_tasks: set[asyncio.Task[Any]] = set()
+
+    async def drain_mail_tasks(self) -> None:
+        """Await all background mail tasks scheduled by this service."""
+        while self._pending_mail_tasks:
+            tasks = tuple(self._pending_mail_tasks)
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    def _schedule_mails(self, jobs: list[_MailJob]) -> None:
+        if not jobs or self._mailer is None or self._users is None:
+            return
+
+        async def _run() -> None:
+            for job in jobs:
+                await job()
+
+        task = asyncio.create_task(_run(), name="billing-mail")
+        self._pending_mail_tasks.add(task)
+        task.add_done_callback(self._pending_mail_tasks.discard)
 
     # ── Checkout and portal ──────────────────────────────────────────────
 
@@ -271,6 +283,7 @@ class BillingService:
         token = await self._lock(lock_key, wait=_SYNC_LOCK_WAIT_SECONDS)
         if token is None:
             raise ConflictError("another update for this subscription is in flight")
+        pending_mails: list[_MailJob] = []
         try:
             sub = await self._subs.find_by_user(user_id)
             sub_id = sub.provider_ids.get("subscription_id") if sub else None
@@ -282,9 +295,12 @@ class BillingService:
             ):
                 raise NotCancellableError("this subscription cannot be canceled here")
             await self._provider.schedule_cancel(sub_id)
-            remote = await self._sync_subscription_locked(sub_id, lock_key=lock_key)
+            remote = await self._sync_subscription_locked(
+                sub_id, lock_key=lock_key, pending_mails=pending_mails
+            )
         finally:
             await self._unlock(lock_key, token)
+        self._schedule_mails(pending_mails)
         end = remote.scheduled_cancel_at or remote.current_period_end
         if end is None:
             raise BillingProviderError("billing provider returned no cancel date")
@@ -339,7 +355,11 @@ class BillingService:
         return sub.provider_ids.get("customer_id") if sub else None
 
     async def _sync_subscription_locked(
-        self, sub_id: str, *, lock_key: str
+        self,
+        sub_id: str,
+        *,
+        lock_key: str,
+        pending_mails: list[_MailJob] | None = None,
     ) -> ProviderSubscription:
         """Apply the provider's current subscription through the webhook path,
         so entitlements and the cache move now instead of on delivery."""
@@ -349,7 +369,9 @@ class BillingService:
             occurred_at=datetime.now(timezone.utc),
             data={"id": sub_id},
         )
-        await self._apply_subscription(event, lock_key=lock_key)
+        await self._apply_subscription(
+            event, lock_key=lock_key, pending_mails=pending_mails
+        )
         return await self._provider.fetch_subscription(sub_id)
 
     # ── Webhooks ─────────────────────────────────────────────────────────
@@ -375,12 +397,15 @@ class BillingService:
         token = await self._lock(lock_key, wait=_WEBHOOK_LOCK_WAIT_SECONDS)
         if token is None:
             raise ConflictError("another delivery for this subscription is in flight")
+        pending_mails: list[_MailJob] = []
         try:
             # A twin that read the row before we applied it waits on the lock.
             if not recorded and await self._already_applied(event.event_id):
                 return "duplicate"
             try:
-                outcome, detail = await self._apply(event, lock_key=lock_key)
+                outcome, detail = await self._apply(
+                    event, lock_key=lock_key, pending_mails=pending_mails
+                )
             except Exception as exc:
                 await self._events.set_outcome(
                     event.event_id, BillingEventOutcome.FAILED, str(exc)[:200]
@@ -389,6 +414,7 @@ class BillingService:
             await self._events.set_outcome(event.event_id, outcome, detail)
         finally:
             await self._unlock(lock_key, token)
+        self._schedule_mails(pending_mails)
         log.info(
             "billing_webhook_handled",
             event_id=event.event_id,
@@ -455,19 +481,31 @@ class BillingService:
         return await self._users.find_by_id(user_id) is not None
 
     async def _apply(
-        self, event: WebhookEvent, *, lock_key: str
+        self,
+        event: WebhookEvent,
+        *,
+        lock_key: str,
+        pending_mails: list[_MailJob] | None = None,
     ) -> tuple[BillingEventOutcome, str | None]:
         entity, _, _ = event.event_type.partition(".")
         if entity == "subscription":
-            return await self._apply_subscription(event, lock_key=lock_key)
+            return await self._apply_subscription(
+                event, lock_key=lock_key, pending_mails=pending_mails
+            )
         if event.event_type == "transaction.completed":
-            return await self._apply_transaction(event, lock_key=lock_key)
+            return await self._apply_transaction(
+                event, lock_key=lock_key, pending_mails=pending_mails
+            )
         if event.event_type == "adjustment.updated":
             return await self._apply_adjustment(event, lock_key=lock_key)
         return BillingEventOutcome.IGNORED_NOOP, "unhandled event type"
 
     async def _apply_subscription(
-        self, event: WebhookEvent, *, lock_key: str
+        self,
+        event: WebhookEvent,
+        *,
+        lock_key: str,
+        pending_mails: list[_MailJob] | None = None,
     ) -> tuple[BillingEventOutcome, str | None]:
         ps = await self._provider.fetch_subscription(event.data["id"])
         ours = await self._subs.find_by_provider_subscription(ps.id)
@@ -590,24 +628,29 @@ class BillingService:
             ]
             if not events:
                 return BillingEventOutcome.IGNORED_NOOP, "no state change"
-            outcome, detail, applied = await self._transition_all(
+            outcome, detail, applied, after = await self._transition_all(
                 user_id, events, event, fields
             )
-            if applied:
-                await self._notify_subscription_emails(
+            if applied and after is not None and pending_mails is not None:
+                self._collect_subscription_mails(
+                    pending_mails,
                     user_id,
                     applied,
                     prior_status=status,
+                    prior_provider=sub.provider if sub else None,
                     ps=ps,
-                    sub=sub,
-                    event_id=event.event_id,
+                    after=after,
                 )
             return outcome, detail
 
         return await self._with_user_lock(user_id, lock_key, _run)
 
     async def _apply_transaction(
-        self, event: WebhookEvent, *, lock_key: str
+        self,
+        event: WebhookEvent,
+        *,
+        lock_key: str,
+        pending_mails: list[_MailJob] | None = None,
     ) -> tuple[BillingEventOutcome, str | None]:
         tx = await self._provider.fetch_transaction(event.data["id"])
         if tx.subscription_id:
@@ -670,15 +713,22 @@ class BillingService:
                 "founding_streak_ok": founding_now
                 or bool(ours and ours.founding_streak_ok),
             }
-            outcome, detail, applied = await self._transition_all(
+            outcome, detail, applied, _ = await self._transition_all(
                 user_id, [SubscriptionEvent.GRANTED], event, fields
             )
             if to_cancel and outcome is BillingEventOutcome.APPLIED:
                 await self.schedule_pending_cancel(user_id, to_cancel)
-            if SubscriptionEvent.GRANTED in applied and (
-                (ours.status if ours else None) in _WELCOME_PRIOR_STATUSES
+            prior_status = ours.status if ours else None
+            prior_provider = ours.provider if ours else None
+            if (
+                SubscriptionEvent.GRANTED in applied
+                and pending_mails is not None
+                and (
+                    prior_status in _WELCOME_PRIOR_STATUSES
+                    or prior_provider is SubscriptionProvider.MANUAL
+                )
             ):
-                await self._send_welcome_pro(user_id)
+                pending_mails.append(self._make_welcome_job(user_id))
             return outcome, detail
 
         return await self._with_user_lock(user_id, lock_key, _run)
@@ -748,7 +798,7 @@ class BillingService:
                         user_id=str(user_id),
                         error=str(exc),
                     )
-            outcome, detail, _ = await self._transition_all(
+            outcome, detail, _, _ = await self._transition_all(
                 user_id, [SubscriptionEvent.ENDED], event, fields
             )
             return outcome, detail
@@ -761,11 +811,17 @@ class BillingService:
         events: list[SubscriptionEvent],
         event: WebhookEvent,
         fields: dict[str, Any],
-    ) -> tuple[BillingEventOutcome, str | None, list[SubscriptionEvent]]:
+    ) -> tuple[
+        BillingEventOutcome,
+        str | None,
+        list[SubscriptionEvent],
+        SubscriptionDoc | None,
+    ]:
         applied: list[SubscriptionEvent] = []
+        after: SubscriptionDoc | None = None
         for sub_event in events:
             try:
-                await self._entitlements.transition(
+                after = await self._entitlements.transition(
                     user_id,
                     sub_event,
                     actor="paddle",
@@ -781,157 +837,114 @@ class BillingService:
                 )
                 if applied:
                     names = ",".join(e.value for e in applied)
-                    return BillingEventOutcome.APPLIED, f"{names}; {exc}", applied
-                return BillingEventOutcome.IGNORED_STALE, str(exc), applied
+                    return (
+                        BillingEventOutcome.APPLIED,
+                        f"{names}; {exc}",
+                        applied,
+                        after,
+                    )
+                return BillingEventOutcome.IGNORED_STALE, str(exc), applied, after
             applied.append(sub_event)
             fields = {}
         return (
             BillingEventOutcome.APPLIED,
             ",".join(e.value for e in applied),
             applied,
+            after,
         )
 
-    async def _notify_subscription_emails(
+    def _collect_subscription_mails(
         self,
+        pending: list[_MailJob],
         user_id: ObjectId,
         applied: list[SubscriptionEvent],
         *,
         prior_status: SubscriptionStatus | None,
+        prior_provider: SubscriptionProvider | None,
         ps: ProviderSubscription,
-        sub: SubscriptionDoc | None,
-        event_id: str,
+        after: SubscriptionDoc,
     ) -> None:
-        if (
+        welcome_eligible = (
             SubscriptionEvent.GRANTED in applied
             and prior_status in _WELCOME_PRIOR_STATUSES
-        ):
-            await self._send_welcome_pro(user_id)
+        ) or (
+            prior_provider is SubscriptionProvider.MANUAL
+            and any(e in _MANUAL_UPGRADE_EVENTS for e in applied)
+        )
+        if welcome_eligible:
+            pending.append(self._make_welcome_job(user_id))
         if SubscriptionEvent.PAYMENT_FAILED in applied:
-            period_end = as_aware_utc(ps.current_period_end) or as_aware_utc(
-                sub.current_period_end if sub else None
+            period_end = as_aware_utc(after.current_period_end) or as_aware_utc(
+                ps.current_period_end
             )
-            key = str(period_end.date()) if period_end else event_id
-            await self._send_payment_failed(user_id, key)
+            pending.append(
+                self._make_payment_failed_job(
+                    user_id, revision=after.revision, period_end=period_end
+                )
+            )
         if SubscriptionEvent.CANCEL_SCHEDULED in applied:
-            period_end = (
-                as_aware_utc(ps.scheduled_cancel_at)
-                or as_aware_utc(ps.current_period_end)
-                or as_aware_utc(sub.current_period_end if sub else None)
+            key_end = as_aware_utc(after.current_period_end)
+            display_end = as_aware_utc(ps.scheduled_cancel_at) or as_aware_utc(
+                after.current_period_end
             )
-            key = str(period_end.date()) if period_end else event_id
-            await self._send_plan_cancelled(user_id, key, period_end)
+            pending.append(
+                self._make_plan_cancelled_job(
+                    user_id,
+                    revision=after.revision,
+                    key_period_end=key_end,
+                    display_period_end=display_end,
+                )
+            )
 
-    async def _send_welcome_pro(self, user_id: ObjectId) -> bool:
-        return await self._mail_once(
-            user_id,
-            "welcome_pro",
-            subject="Welcome to spoo.me Pro",
-            template="welcome_pro.html",
-            context={},
-            text=(
-                "Your spoo.me Pro plan is now active. Here is what is unlocked:\n"
-                "- Custom domains with automatic SSL\n"
-                "- Branded QR codes\n"
-                "- Custom social preview cards\n"
-                "- Geo, A/B, and scheduled routing\n"
-                "- Live click stream\n"
-                "- 2-year analytics history\n\n"
-                f"Connect a domain: {self._app_url}/dashboard/domains\n"
-                f"Pro welcome checklist: {self._app_url}/upgrade/welcome"
-            ),
-        )
+    def _make_welcome_job(self, user_id: ObjectId) -> _MailJob:
+        async def _send() -> bool:
+            return await send_welcome_pro(
+                user_id,
+                users=self._users,
+                entitlement_events=self._entitlement_events,
+                mailer=self._mailer,
+                app_url=self._app_url,
+            )
 
-    async def _send_payment_failed(self, user_id: ObjectId, period_key: str) -> bool:
-        return await self._mail_once(
-            user_id,
-            f"payment_failed:{period_key}",
-            subject="Action needed: your spoo.me Pro renewal payment failed",
-            template="payment_failed.html",
-            context={},
-            text=(
-                "We were unable to process the renewal payment for your spoo.me Pro "
-                "subscription. Your links, custom domains, and analytics stay active "
-                "while Paddle retries the payment over the next few days.\n\n"
-                f"Update your payment method: {self._app_url}/dashboard/settings"
-            ),
-        )
+        return _send
 
-    async def _send_plan_cancelled(
-        self, user_id: ObjectId, period_key: str, period_end: datetime | None
-    ) -> bool:
-        period_end_date = _format_date(period_end)
-        until_clause = (
-            f"until {period_end_date}"
-            if period_end_date
-            else "until the end of your current billing period"
-        )
-        return await self._mail_once(
-            user_id,
-            f"cancel_scheduled:{period_key}",
-            subject="Your spoo.me Pro cancellation is scheduled",
-            template="plan_cancelled.html",
-            context={"period_end_date": period_end_date},
-            text=(
-                "Your recurring spoo.me Pro subscription is scheduled to cancel at "
-                f"the end of your billing period. You keep Pro access {until_clause}. "
-                "Nothing is deleted when your account moves back to Free.\n\n"
-                f"Manage billing settings: {self._app_url}/dashboard/settings"
-            ),
-        )
+    def _make_payment_failed_job(
+        self, user_id: ObjectId, *, revision: int, period_end: datetime | None
+    ) -> _MailJob:
+        async def _send() -> bool:
+            return await send_payment_failed(
+                user_id,
+                revision=revision,
+                period_end=period_end,
+                users=self._users,
+                entitlement_events=self._entitlement_events,
+                mailer=self._mailer,
+                app_url=self._app_url,
+            )
 
-    async def _mail_once(
+        return _send
+
+    def _make_plan_cancelled_job(
         self,
         user_id: ObjectId,
-        period: str,
         *,
-        subject: str,
-        template: str,
-        context: dict[str, Any],
-        text: str,
-    ) -> bool:
-        if self._mailer is None or self._users is None:
-            return False
-        kind = EntitlementEventKind.REMINDER_SENT
-        try:
-            if self._entitlement_events is not None and (
-                await self._entitlement_events.has_reminder(user_id, kind, period)
-            ):
-                return False
-            user = await self._users.find_by_id(user_id)
-            if user is None or not user.email:
-                return False
-            greeting = f"Hello {user.user_name}," if user.user_name else "Hello,"
-            full_text = f"{greeting}\n\n{text}\n\nSupport Team, spoo.me"
-            sent = await self._mailer.send_html(
-                user.email,
-                subject,
-                template,
-                {**context, "user_name": user.user_name},
-                full_text,
+        revision: int,
+        key_period_end: datetime | None,
+        display_period_end: datetime | None,
+    ) -> _MailJob:
+        async def _send() -> bool:
+            return await send_plan_cancelled(
+                user_id,
+                revision=revision,
+                key_period_end=key_period_end,
+                display_period_end=display_period_end,
+                users=self._users,
+                entitlement_events=self._entitlement_events,
+                mailer=self._mailer,
+                app_url=self._app_url,
             )
-            if not sent:
-                return False
-            if self._entitlement_events is not None:
-                await self._entitlement_events.append(
-                    EntitlementEventDoc(
-                        user_id=user_id,
-                        kind=kind,
-                        actor="billing",
-                        reason=subject,
-                        period=period,
-                        at=datetime.now(timezone.utc),
-                    )
-                )
-            return True
-        except Exception as exc:
-            log.warning(
-                "billing_mail_failed",
-                user_id=str(user_id),
-                period=period,
-                template=template,
-                error=str(exc),
-            )
-            return False
+
+        return _send
 
 
 async def schedule_pending_cancel(

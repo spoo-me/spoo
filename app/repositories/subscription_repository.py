@@ -22,7 +22,11 @@ from app.schemas.models.entitlement_event import (
     EntitlementEventDoc,
     EntitlementEventKind,
 )
-from app.schemas.models.subscription import SubscriptionDoc, SubscriptionStatus
+from app.schemas.models.subscription import (
+    SubscriptionDoc,
+    SubscriptionProvider,
+    SubscriptionStatus,
+)
 from app.shared.datetime_utils import as_aware_utc
 
 _SNAPSHOT_FIELDS = (
@@ -217,6 +221,29 @@ class SubscriptionRepository(BaseRepository[SubscriptionDoc]):
                 "status": SubscriptionStatus.LAPSED.value,
                 "updated_at": {"$gte": since},
                 "lapsed_by": {"$ne": not_by},
+            },
+            limit=None,
+        )
+
+    async def find_recent_paddle_for_mail_retry(
+        self, since: datetime, until: datetime
+    ) -> list[SubscriptionDoc]:
+        """Recent Paddle subscriptions in statuses that carry transactional emails."""
+        return await self._find_many(
+            {
+                "provider": SubscriptionProvider.PADDLE.value,
+                "status": {
+                    "$in": [
+                        SubscriptionStatus.ACTIVE.value,
+                        SubscriptionStatus.PAST_DUE.value,
+                        SubscriptionStatus.CANCEL_AT_PERIOD_END.value,
+                    ]
+                },
+                "updated_at": {"$gte": since, "$lte": until},
+                "$or": [
+                    {"provider_ids.subscription_id": {"$exists": True}},
+                    {"provider_ids.last_transaction_id": {"$exists": True}},
+                ],
             },
             limit=None,
         )

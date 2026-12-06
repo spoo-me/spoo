@@ -79,11 +79,17 @@ class TestEnsureIndexes:
         subscriptions_col.create_index.assert_any_await(
             [("provider_ids.subscription_id", 1)], sparse=True
         )
+        subscriptions_col.create_index.assert_any_await(
+            [("status", 1), ("updated_at", 1)]
+        )
         overrides_col.create_index.assert_any_await(
             [("user_id", 1), ("key", 1)], unique=True
         )
         ent_events_col.create_index.assert_any_await([("user_id", 1), ("at", -1)])
         ent_events_col.create_index.assert_any_await([("kind", 1), ("at", -1)])
+        ent_events_col.create_index.assert_any_await(
+            [("user_id", 1), ("kind", 1), ("period", 1)]
+        )
         # Erasure sweep: partial — holds only PENDING_DELETION/ERASING docs.
         users_col.create_index.assert_any_await(
             [("status", 1), ("purge_after", 1)],
