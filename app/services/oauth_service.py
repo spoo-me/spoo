@@ -72,12 +72,17 @@ class OAuthService:
     def _can_auto_link(
         self, existing_user: UserDoc, provider_info: ProviderInfo, provider_key: str
     ) -> bool:
-        """True only if provider email is verified, matches user email, and
-        isn't already linked.
+        """True only if both the provider email and existing local account
+        email are verified, the addresses match, and the provider isn't already
+        linked.
 
-        Preserves exact logic from utils/oauth_utils.can_auto_link_accounts().
+        Requiring ``existing_user.email_verified`` prevents pre-account
+        takeover via an unverified password account registered for the same
+        email address.
         """
         if not provider_info.email_verified:
+            return False
+        if not existing_user.email_verified:
             return False
         if existing_user.email.lower() != (provider_info.email or "").lower():
             return False
