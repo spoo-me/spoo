@@ -34,6 +34,28 @@ class EntitlementEventRepository(BaseRepository[EntitlementEventDoc]):
         )
         return doc is not None
 
+    async def has_welcome_eligible_change_since(
+        self, user_id: ObjectId, since: datetime
+    ) -> bool:
+        """True if a recent change activated Paddle Pro from free, lapsed,
+        grace, or a manual grant rather than a routine renewal."""
+        doc = await self._find_one_raw(
+            {
+                "user_id": user_id,
+                "kind": EntitlementEventKind.SUBSCRIPTION_CHANGED.value,
+                "at": {"$gte": since},
+                "after.provider": "paddle",
+                "after.status": "active",
+                "$or": [
+                    {"before": None},
+                    {"before.provider": "manual"},
+                    {"before.status": {"$in": ["lapsed", "grace"]}},
+                ],
+            },
+            {"_id": 1},
+        )
+        return doc is not None
+
     async def users_with_override_writes_since(self, since: datetime) -> list[ObjectId]:
         return await self._col.distinct(
             "user_id",

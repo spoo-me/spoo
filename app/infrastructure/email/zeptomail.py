@@ -45,7 +45,7 @@ class ZeptoMailProvider:
     ) -> None:
         self._settings = settings
         self._http = http_client
-        self._app_url = app_url
+        self._app_url = app_url.rstrip("/")
         self._jinja = Environment(
             loader=FileSystemLoader(template_dir),
             autoescape=select_autoescape(["html", "xml"]),
@@ -154,7 +154,8 @@ class ZeptoMailProvider:
         html_body = self._jinja.get_template(template_name).render(
             app_url=self._app_url, **context
         )
-        return await self._send(to_email, None, subject, html_body, text_body)
+        to_name = context.get("user_name") or None
+        return await self._send(to_email, to_name, subject, html_body, text_body)
 
     async def send_deletion_requested(
         self, email: str, purge_after: datetime, restore_token: str | None = None

@@ -250,6 +250,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             # don't let a pathological one hold the whole app shutdown.
             with suppress(asyncio.CancelledError, asyncio.TimeoutError, TimeoutError):
                 await asyncio.wait_for(webhook_executor_task, timeout=10)
+        billing_service = getattr(app.state, "billing_service", None)
+        if billing_service is not None:
+            with suppress(asyncio.CancelledError, asyncio.TimeoutError, TimeoutError):
+                await asyncio.wait_for(billing_service.drain_mail_tasks(), timeout=5)
         await mongo_client.close()
         if redis_client is not None:
             await redis_client.aclose()

@@ -43,6 +43,7 @@ from app.schemas.models.subscription import (
     SubscriptionKind,
     SubscriptionStatus,
 )
+from app.services.billing.emails import retry_unsent_billing_email
 from app.services.billing.port import BillingProvider
 from app.services.billing.service import schedule_pending_cancel
 from app.services.entitlements.service import EntitlementService
@@ -63,6 +64,9 @@ REMINDER_DAYS = (30, 7, 1)
 # still owed a reconcile; both are idempotent, so overlap is harmless.
 _CATCH_UP = timedelta(days=30)
 _OVERRIDE_CATCH_UP = timedelta(minutes=2)
+# Grace delay avoids racing an in-flight background send from BillingService.
+_BILLING_MAIL_RETRY_DELAY = timedelta(seconds=30)
+_BILLING_MAIL_RETRY_WINDOW = timedelta(hours=24)
 _ACTOR = "lifecycle"
 T = TypeVar("T")
 # Paddle status a subscription in each of our statuses should show.
@@ -144,6 +148,7 @@ class LifecycleService:
             ("grace_mails", self._grace_mails),
             ("lapsed_mails", self._lapsed_mails),
             ("reminders", self._reminders),
+            ("billing_mails", self._billing_mails),
             ("overrides_pruned", self._prune_overrides),
             ("overrides_reconciled", self._reconcile_override_writes),
             ("cancels_scheduled", self._pending_cancels),
@@ -321,6 +326,27 @@ class LifecycleService:
         return await _each(
             await self._subs.find_terms_ending_before(horizon), step, what="reminder"
         )
+
+    async def _billing_mails(self, now: datetime) -> tuple[int, int]:
+        """Self-heal recent Paddle transitions whose live email send failed."""
+        if self._mailer is None:
+            return 0, 0
+        since = now - _BILLING_MAIL_RETRY_WINDOW
+        until = now - _BILLING_MAIL_RETRY_DELAY
+
+        async def step(sub: SubscriptionDoc) -> bool:
+            return await retry_unsent_billing_email(
+                sub,
+                now=now,
+                cutoff=since,
+                users=self._users,
+                entitlement_events=self._events,
+                mailer=self._mailer,
+                app_url=self._app_url,
+            )
+
+        subs = await self._subs.find_recent_paddle_for_mail_retry(since, until)
+        return await _each(subs, step, what="billing_mail")
 
     async def _prune_overrides(self, now: datetime) -> tuple[int, int]:
         async def step(override) -> bool:
