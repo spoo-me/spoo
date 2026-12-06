@@ -327,6 +327,57 @@ class TestHandleCallbackAutoLink:
             )
 
     @pytest.mark.asyncio
+    async def test_email_collision_rejected_when_local_email_unverified(self):
+        """Pre-account takeover regression: a verified OAuth login must not
+        auto-link into an unverified local password account."""
+        svc = make_oauth_service()
+        existing_user = make_user_doc(
+            email="victim@example.com",
+            email_verified=False,
+            password_set=True,
+        )
+        svc._user_repo.find_by_oauth_provider.return_value = None
+        svc._user_repo.find_by_email.return_value = existing_user
+
+        provider_info = make_provider_info(
+            provider_user_id="google999",
+            email="victim@example.com",
+            email_verified=True,
+        )
+        with pytest.raises(ConflictError, match="email already exists"):
+            await svc.handle_callback(
+                provider_key="google",
+                provider_info=provider_info,
+                action="login",
+                state_data={"action": "login"},
+            )
+        svc._user_repo.update.assert_not_awaited()
+
+    @pytest.mark.parametrize(
+        ("local_verified", "provider_verified", "expected"),
+        [
+            (True, True, True),
+            (False, True, False),
+            (True, False, False),
+            (False, False, False),
+        ],
+    )
+    def test_can_auto_link_requires_both_emails_verified(
+        self, local_verified, provider_verified, expected
+    ):
+        svc = make_oauth_service()
+        existing_user = make_user_doc(
+            email="test@example.com",
+            email_verified=local_verified,
+            password_set=True,
+        )
+        provider_info = make_provider_info(
+            email="test@example.com",
+            email_verified=provider_verified,
+        )
+        assert svc._can_auto_link(existing_user, provider_info, "google") is expected
+
+    @pytest.mark.asyncio
     async def test_email_collision_rejected_when_already_linked_to_provider(self):
         """Cannot auto-link if provider already linked to the email-matched user."""
         svc = make_oauth_service()
