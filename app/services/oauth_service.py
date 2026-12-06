@@ -79,6 +79,8 @@ class OAuthService:
         """
         if not provider_info.email_verified:
             return False
+        if not existing_user.email_verified:
+            return False
         if existing_user.email.lower() != (provider_info.email or "").lower():
             return False
         for entry in existing_user.auth_providers:
