@@ -1,84 +1,73 @@
 {% extends "base.html" %}
 
+{% block title %}Account scheduled for deletion - spoo.me{% endblock %}
 {% block preview %}Your spoo.me account is scheduled for deletion on {{ purge_date }}{% endblock %}
 
-{% block content %}<table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h1
-                                        style="color:rgb(227,235,242);font-size:24px;font-weight:700;text-align:center;margin-bottom:16px !important;margin:0px">
-                                        Account Scheduled for Deletion</h1>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        Hello,</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        We received a request to permanently delete your spoo.me account. The deletion
-                                        is scheduled for:</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="text-align:center;margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <div
-                                        style="background-color:rgb(124,58,237);border-radius:8px;padding-left:32px;padding-right:32px;padding-top:24px;padding-bottom:24px;display:inline-block">
-                                        <p
-                                            style="color:rgb(255,255,255);font-size:20px;font-weight:700;margin:0px;line-height:24px;margin-top:0px;margin-bottom:0px;margin-left:0px;margin-right:0px">
-                                            {{ purge_date }}</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        Once that date passes, your account, your short links, and all of their
-                                        analytics data will be permanently erased. This cannot be undone.</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px;margin-top:16px;margin-left:0px;margin-right:0px">
-                                        {% if restore_url %}Changed your mind? You can cancel the deletion any time
-                                        before the date above by clicking the button below. If your account has a
-                                        password, you can also cancel by logging back in via the restore option on
-                                        the login page.{% else %}Changed your mind? Signing in normally is blocked while the deletion is
-                                        pending, but you can cancel it any time before the date above: log back in via
-                                        the restore option on the login page.{% endif %}</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px;margin-top:16px;margin-left:0px;margin-right:0px">
-                                        If you didn't request this, email <a href="mailto:support@spoo.me"
-                                            style="color:rgb(124,58,237);text-decoration-line:none"
-                                            target="_blank">support@spoo.me</a> immediately.</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:16px;margin-left:0px;margin-right:0px">
-                                        Support Team, spoo.me</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="text-align:center;margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <a href="{{ restore_url or (app_url ~ '/login') }}"
-                                        style="background-color:rgb(124,58,237);color:rgb(255,255,255);font-size:16px;font-weight:600;padding-top:12px;padding-bottom:12px;padding-left:24px;padding-right:24px;border-radius:8px;text-decoration-line:none;box-sizing:border-box;line-height:100%;text-decoration:none;display:inline-block;max-width:100%;mso-padding-alt:0px"
-                                        target="_blank"><span><!--[if mso]><i style="mso-font-width:400%;mso-text-raise:18" hidden>&#8202;&#8202;&#8202;</i><![endif]--></span><span
-                                            style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:9px">{% if restore_url %}Cancel
-                                            account
-                                            deletion{% else %}Restore
-                                            my
-                                            account{% endif %}</span><span><!--[if mso]><i style="mso-font-width:400%" hidden>&#8202;&#8202;&#8202;&#8203;</i><![endif]--></span></a>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>{% endblock %}
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-danger" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#fef2f2;border:1px solid #fecaca;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/trash.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Account scheduled for deletion
+</h1>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Hello,
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    We received a request to permanently delete your spoo.me account. Your account and data are scheduled to be erased on:
+</p>
+
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="surface-panel" style="border-collapse:separate;border-spacing:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td style="padding:16px 20px;">
+                <p class="ink-muted" style="margin:0 0 4px 0;font-size:12px;line-height:16px;font-weight:500;color:#63636b;">
+                    Scheduled deletion date
+                </p>
+                <p class="ink-primary" style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:15px;line-height:22px;font-weight:500;color:#111113;">
+                    {{ purge_date }}
+                </p>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Once that date passes, your account, your short links, and all of their analytics data will be permanently erased. This cannot be undone.
+</p>
+
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    {% if restore_url %}Changed your mind? You can cancel the deletion any time before the date above by clicking the button below. If your account has a password, you can also cancel by logging back in via the restore option on the login page.{% else %}Changed your mind? Signing in normally is blocked while the deletion is pending, but you can cancel it any time before the date above: log back in via the restore option on the login page.{% endif %}
+</p>
+
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td>
+                <a href="{{ restore_url or (app_url ~ '/login') }}" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">{% if restore_url %}Cancel account deletion{% else %}Restore my account{% endif %}</span>
+                </a>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-muted" style="margin:0 0 16px 0;font-size:14px;line-height:22px;color:#63636b;">
+    If you did not request this, email <a href="mailto:support@spoo.me" class="link-accent" style="color:#7c3aed;text-decoration:none;" target="_blank">support@spoo.me</a> immediately.
+</p>
+
+<p class="ink-muted" style="margin:0;font-size:14px;line-height:22px;color:#63636b;">
+    Support Team, spoo.me
+</p>
+{% endblock %}

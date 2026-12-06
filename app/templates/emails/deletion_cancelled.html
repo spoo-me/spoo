@@ -1,42 +1,61 @@
 {% extends "base.html" %}
 
+{% block title %}Account deletion cancelled - spoo.me{% endblock %}
 {% block preview %}The scheduled deletion of your spoo.me account was cancelled{% endblock %}
 
-{% block content %}<table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h1
-                                        style="color:rgb(227,235,242);font-size:24px;font-weight:700;text-align:center;margin-bottom:16px !important;margin:0px">
-                                        Account Deletion Cancelled</h1>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        Hello,</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        The scheduled deletion of your spoo.me account has been cancelled. Your
-                                        account is active again and nothing was deleted.</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        If you did not cancel this deletion yourself, someone else may have access
-                                        to your account or inbox. Change your password and email <a
-                                            href="mailto:support@spoo.me"
-                                            style="color:rgb(124,58,237);text-decoration-line:none"
-                                            target="_blank">support@spoo.me</a> immediately.</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:16px;margin-left:0px;margin-right:0px">
-                                        Support Team, spoo.me</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>{% endblock %}
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-emerald" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/check-circle.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Account deletion cancelled
+</h1>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Hello,
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    The scheduled deletion of your spoo.me account has been cancelled. Your account is active again and nothing was deleted.
+</p>
+
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="surface-alert" style="border-collapse:separate;border-spacing:0;background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td style="padding:14px 16px;">
+                <p class="alert-title" style="margin:0 0 4px 0;font-size:13px;line-height:18px;font-weight:600;color:#991b1b;">
+                    Did not cancel this yourself?
+                </p>
+                <p class="alert-body" style="margin:0;font-size:13px;line-height:20px;color:#991b1b;">
+                    Someone else may have access to your account or inbox. Change your password and email <a href="mailto:support@spoo.me" class="link-accent" style="color:#7c3aed;text-decoration:none;" target="_blank">support@spoo.me</a> immediately.
+                </p>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td>
+                <a href="{{ app_url }}/dashboard" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">Open dashboard</span>
+                </a>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-muted" style="margin:0;font-size:14px;line-height:22px;color:#63636b;">
+    Support Team, spoo.me
+</p>
+{% endblock %}

@@ -1,35 +1,76 @@
 {% extends "base.html" %}
 
+{% block title %}Your spoo.me Pro term ends in {{ days_left }} {{ "day" if days_left == 1 else "days" }}{% endblock %}
 {% block preview %}Your spoo.me Pro term ends on {{ end_date }}{% endblock %}
 
-{% block content %}<table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h1
-                                        style="color:rgb(227,235,242);font-size:24px;font-weight:700;text-align:center;margin-bottom:16px !important;margin:0px">
-                                        Pro ends in {{ days_left }} {{ "day" if days_left == 1 else "days" }}</h1>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        Hello,</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        Your spoo.me Pro term ends on {{ end_date }}. After that you keep Pro for {{ grace_days }} more days, then the account goes back to Free. Nothing is deleted.</p>
-                                    {% if domains %}<p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        Links on {{ domains | join(", ") }} stop resolving once those {{ grace_days }} days are over. Your domain settings and links stay saved, so a renewal restores them at once.</p>{% endif %}
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        {% if scheduled_cancel %}To stay on Pro, undo the cancellation from Billing in your dashboard settings: <a href="{{ app_url }}/dashboard/settings"
-                                            style="color:rgb(124,58,237);text-decoration-line:none"
-                                            target="_blank">{{ app_url }}/dashboard/settings</a>{% else %}To stay on Pro, renew here: <a href="{{ app_url }}/upgrade"
-                                            style="color:rgb(124,58,237);text-decoration-line:none"
-                                            target="_blank">{{ app_url }}/upgrade</a>{% endif %}</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin:0px;margin-top:16px">
-                                        Support Team, spoo.me</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>{% endblock %}
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-amber" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#fffbeb;border:1px solid #fde68a;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/calendar-clock.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Pro ends in {{ days_left }} {{ "day" if days_left == 1 else "days" }}
+</h1>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Hello,
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Your spoo.me Pro term ends on <span class="ink-primary" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;font-weight:500;color:#111113;">{{ end_date }}</span>. After that, you keep Pro for {{ grace_days }} more days, then the account moves back to Free. Nothing is deleted.
+</p>
+
+{% if domains %}
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="surface-panel" style="border-collapse:separate;border-spacing:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td style="padding:16px 20px;">
+                <p class="ink-muted" style="margin:0 0 6px 0;font-size:12px;line-height:16px;font-weight:500;color:#63636b;">
+                    Affected custom domains
+                </p>
+                <p class="ink-primary" style="margin:0 0 8px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;line-height:20px;font-weight:500;color:#111113;">
+                    {{ domains | join(", ") }}
+                </p>
+                <p class="ink-muted" style="margin:0;font-size:13px;line-height:20px;color:#63636b;">
+                    Links on these domains stop resolving once those {{ grace_days }} days are over. Your domain settings and links stay saved, so a renewal restores them at once.
+                </p>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endif %}
+
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    {% if scheduled_cancel %}To stay on Pro, undo the cancellation from Billing in your dashboard settings.{% else %}Renew any time to keep your Pro features active without interruption.{% endif %}
+</p>
+
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td>
+                {% if scheduled_cancel %}
+                <a href="{{ app_url }}/dashboard/settings" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">Manage billing settings</span>
+                </a>
+                {% else %}
+                <a href="{{ app_url }}/upgrade" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">Renew Pro</span>
+                </a>
+                {% endif %}
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-muted" style="margin:0;font-size:14px;line-height:22px;color:#63636b;">
+    Support Team, spoo.me
+</p>
+{% endblock %}

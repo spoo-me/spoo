@@ -358,6 +358,8 @@ def build_billing_service(
     entitlements: EntitlementService,
     subscriptions: SubscriptionRepository,
     users: UserRepository | None = None,
+    entitlement_events: EntitlementEventRepository | None = None,
+    mailer=None,
 ) -> BillingService:
     return BillingService(
         build_billing_provider(settings, http_client),
@@ -368,6 +370,8 @@ def build_billing_service(
         settings.billing,
         app_url=settings.app_url,
         users=users,
+        entitlement_events=entitlement_events,
+        mailer=mailer if settings.email.zepto_api_token else None,
     )
 
 
@@ -569,6 +573,8 @@ def wire_services(app: FastAPI, settings: AppSettings, redis_client) -> None:
         entitlements=app.state.entitlement_service,
         subscriptions=subscription_repo,
         users=user_repo,
+        entitlement_events=ent_events,
+        mailer=getattr(app.state, "email_provider", None),
     )
 
     # ── Infrastructure ───────────────────────────────────────────────────

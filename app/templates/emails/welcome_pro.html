@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome to spoo.me Pro{% endblock %}
+{% block preview %}Your spoo.me Pro plan is active. Connect a custom domain and explore everything unlocked.{% endblock %}
+
+{% block header_badge %}
+<span class="pill-pro" style="display:inline-block;background-color:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;font-size:11px;line-height:16px;font-weight:500;padding:3px 9px;border-radius:9999px;">
+    <img src="{{ app_url }}/static/images/email/crown.png" alt="" width="12" height="12" style="display:inline-block;vertical-align:-2px;margin-right:4px;width:12px;height:12px;border:0;" />Pro
+</span>
+{% endblock %}
+
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-violet" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/crown.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Welcome to spoo.me Pro
+</h1>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Hello{% if user_name %} {{ user_name }}{% endif %},
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Your spoo.me Pro plan is now active. Here is what is unlocked on your account:
+</p>
+
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="surface-panel" style="border-collapse:separate;border-spacing:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:10px;margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td style="padding:4px 20px;">
+                <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+                    <tbody>
+                        {% set features = [
+                            ("globe.png", "Custom domains", "Connect your own branded domains with automatic SSL."),
+                            ("qr-code.png", "Branded QR codes", "Add your logo and brand colors to every link QR code."),
+                            ("image.png", "Custom social preview cards", "Control the Open Graph title, description, and image when links are shared."),
+                            ("route.png", "Geo, A/B, and scheduled routing", "Route visitors by country, split traffic across variants, and schedule link windows."),
+                            ("activity.png", "Live click stream", "Watch incoming clicks across your links in real time."),
+                            ("chart-bar.png", "2-year analytics history", "Query and export up to two years of full click analytics.")
+                        ] %}
+                        {% for icon, title, desc in features %}
+                        <tr>
+                            <td{% if not loop.last %} class="row-border" style="padding:14px 0;border-bottom:1px solid #e4e4e7;"{% else %} style="padding:14px 0;"{% endif %}>
+                                <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+                                    <tbody>
+                                        <tr>
+                                            <td width="44" valign="top" style="width:44px;padding-top:1px;">
+                                                <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+                                                    <tbody>
+                                                        <tr>
+                                                            <td>
+                                                                <div class="icon-box-neutral" style="width:32px;height:32px;line-height:30px;font-size:0;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:8px;text-align:center;box-sizing:border-box;">
+                                                                    <img src="{{ app_url }}/static/images/email/{{ icon }}" alt="" width="16" height="16" style="display:inline-block;vertical-align:middle;width:16px;height:16px;border:0;" />
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </td>
+                                            <td valign="top">
+                                                <p class="ink-primary" style="margin:0 0 2px 0;font-size:14px;line-height:20px;font-weight:500;color:#111113;">
+                                                    {{ title }}
+                                                </p>
+                                                <p class="ink-muted" style="margin:0;font-size:13px;line-height:19px;color:#63636b;">
+                                                    {{ desc }}
+                                                </p>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <a href="{{ app_url }}/dashboard/domains" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">Connect a domain</span>
+                </a>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-muted" style="margin:0 0 20px 0;font-size:13px;line-height:20px;color:#63636b;">
+    Want a guided setup? Open your <a href="{{ app_url }}/upgrade/welcome" class="link-accent" style="color:#7c3aed;text-decoration:none;" target="_blank">Pro welcome setup</a>.
+</p>
+
+<p class="ink-muted" style="margin:0;font-size:14px;line-height:22px;color:#63636b;">
+    Support Team, spoo.me
+</p>
+{% endblock %}

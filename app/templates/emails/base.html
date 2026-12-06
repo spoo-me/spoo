@@ -1,94 +1,259 @@
-<!DOCTYPE html
-    PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html dir="ltr" lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html dir="ltr" lang="en" xmlns="http://www.w3.org/1999/xhtml">
 
 <head>
-    <link rel="preload" as="image" href="https://spoo-landing.netlify.app/logo.png" />
-    <link rel="preload" as="image" href="https://new.email/static/emails/social/social-github.png" />
-    <link rel="preload" as="image" href="https://new.email/static/emails/social/social-discord.png" />
-    <link rel="preload" as="image" href="https://new.email/static/emails/social/social-x.png" />
-    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="x-apple-disable-message-reformatting" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <title>{% block title %}spoo.me{% endblock %}</title>
+    <style type="text/css">
+        :root {
+            color-scheme: light dark;
+            supported-color-schemes: light dark;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100% !important;
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+            background-color: #f6f6f8;
+            color: #111113;
+        }
+
+        table {
+            border-collapse: collapse;
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
+        }
+
+        .email-card,
+        .surface-panel,
+        .surface-alert {
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+        }
+
+        img {
+            border: 0;
+            outline: none;
+            text-decoration: none;
+            -ms-interpolation-mode: bicubic;
+        }
+
+        a {
+            color: #7c3aed;
+        }
+
+        .logo-dark {
+            display: none !important;
+            max-height: 0 !important;
+            overflow: hidden !important;
+        }
+
+        @media only screen and (max-width: 600px) {
+            .email-outer {
+                padding: 20px 12px !important;
+            }
+            .email-card-pad {
+                padding: 28px 20px 24px 20px !important;
+            }
+            .email-footer-pad {
+                padding: 20px 12px 8px 12px !important;
+            }
+            .otp-code {
+                font-size: 24px !important;
+                letter-spacing: 0.18em !important;
+            }
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body,
+            .email-bg {
+                background-color: #0e0e10 !important;
+                color: #f4f4f5 !important;
+            }
+            .email-card {
+                background-color: #161619 !important;
+                border-color: #27272a !important;
+                box-shadow: none !important;
+            }
+            .email-header-border {
+                border-bottom-color: #232327 !important;
+            }
+            .logo-light {
+                display: none !important;
+                max-height: 0 !important;
+                overflow: hidden !important;
+            }
+            .logo-dark {
+                display: inline-block !important;
+                max-height: none !important;
+                overflow: visible !important;
+            }
+            .ink-primary {
+                color: #f4f4f5 !important;
+            }
+            .ink-body {
+                color: #d4d4d8 !important;
+            }
+            .ink-muted {
+                color: #a1a1aa !important;
+            }
+            .ink-subtle {
+                color: #71717a !important;
+            }
+            .link-accent {
+                color: #a78bfa !important;
+            }
+            .surface-panel {
+                background-color: #1c1c20 !important;
+                border-color: #27272a !important;
+            }
+            .icon-box-neutral {
+                background-color: #202026 !important;
+                border-color: #2e2e36 !important;
+            }
+            .icon-box-violet {
+                background-color: #221a35 !important;
+                border-color: #4c1d95 !important;
+            }
+            .icon-box-emerald {
+                background-color: #0f2920 !important;
+                border-color: #14532d !important;
+            }
+            .icon-box-amber {
+                background-color: #291e0d !important;
+                border-color: #78350f !important;
+            }
+            .icon-box-danger {
+                background-color: #2a1417 !important;
+                border-color: #7f1d1d !important;
+            }
+            .social-pill {
+                background-color: #1c1c20 !important;
+                border-color: #27272a !important;
+            }
+            .surface-alert {
+                background-color: #271518 !important;
+                border-color: #5c2026 !important;
+            }
+            .alert-title {
+                color: #fecaca !important;
+            }
+            .alert-body {
+                color: #fca5a5 !important;
+            }
+            .pill-pro {
+                background-color: #221a35 !important;
+                border-color: #4c1d95 !important;
+                color: #c4b5fd !important;
+            }
+            .btn-primary {
+                background-color: #f4f4f5 !important;
+                border-color: #f4f4f5 !important;
+                color: #111113 !important;
+            }
+            .btn-primary span {
+                color: #111113 !important;
+            }
+            .row-border {
+                border-bottom-color: #27272a !important;
+            }
+        }
+    </style>
 </head>
 
-<body
-    style='background-color:rgb(255,255,255);font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";padding-top:40px;padding-bottom:40px'>
-    <div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0"
-        data-skip-in-text="true">
+<body class="email-bg" style="margin:0;padding:0;background-color:#f6f6f8;color:#111113;font-family:-apple-system,BlinkMacSystemFont,'Geist','Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+    <div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0;mso-hide:all;" data-skip-in-text="true">
         {% block preview %}{% endblock %}
-        <div> ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿
-            ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿
-            ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿
-            ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ </div>
+        &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
     </div>
-    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-        style="background-color:rgb(26,24,24);border-radius:8px;padding-left:32px;padding-right:32px;padding-top:40px;padding-bottom:40px;margin-left:auto;margin-right:auto;max-width:600px">
+
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-bg" style="background-color:#f6f6f8;width:100%;">
         <tbody>
-            <tr style="width:100%">
-                <td>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="text-align:center;margin-bottom:32px">
+            <tr>
+                <td align="center" class="email-outer" style="padding:40px 16px 36px 16px;">
+                    <table role="presentation" align="center" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;margin:0 auto;">
                         <tbody>
                             <tr>
                                 <td>
-                                    <img alt="spoo.me" src="https://spoo-landing.netlify.app/logo.png"
-                                        style="width:120px;height:auto;margin-left:auto;margin-right:auto;display:block;outline:none;border:none;text-decoration:none" />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    {% block content %}{% endblock %}
-                    <hr
-                        style="border-color:rgb(51,51,51);border-style:solid;margin-top:32px;margin-bottom:32px;width:100%;border:none;border-top:1px solid #333333" />
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:14px;text-align:center;margin-bottom:0px;margin:0px;line-height:24px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        Need help? Contact us at <a href="mailto:support@spoo.me"
-                                            style="color:rgb(124,58,237);text-decoration-line:none"
-                                            target="_blank">support@spoo.me</a></p>
-                                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0"
-                                        role="presentation" style="margin-top:16px;margin-bottom:24px">
-                                        <tbody style="width:100%">
-                                            <tr style="width:100%">
-                                                <td align="center">
-                                                    <table border="0" cellpadding="0" cellspacing="0"
-                                                        role="presentation" style="display:inline-block">
+                                    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-card" style="border-collapse:separate;border-spacing:0;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+                                        <tbody>
+                                            <tr>
+                                                <td class="email-card-pad" style="padding:32px 36px 32px 36px;">
+                                                    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-header-border" style="border-bottom:1px solid #ececef;margin-bottom:28px;">
                                                         <tbody>
                                                             <tr>
-                                                                <td style="padding:0 8px">
-                                                                    <a href="https://github.com/spoo-me/spoo"
-                                                                        style="color:#067df7;text-decoration-line:none"
-                                                                        target="_blank"><img alt="GitHub"
-                                                                            src="https://new.email/static/emails/social/social-github.png"
-                                                                            style="width:24px;height:24px;display:block;outline:none;border:none;text-decoration:none" /></a>
+                                                                <td align="left" valign="middle" style="padding-bottom:20px;">
+                                                                    <a href="{{ app_url }}" target="_blank" style="text-decoration:none;display:inline-block;">
+                                                                        <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+                                                                            <tbody>
+                                                                                <tr>
+                                                                                    <td valign="middle" style="padding-right:8px;">
+                                                                                        <img class="logo-light" src="{{ app_url }}/static/images/logo-black.png" alt="spoo.me" width="22" height="22" style="display:block;width:22px;height:22px;border:0;" />
+                                                                                        <!--[if !mso]><!-->
+                                                                                        <img class="logo-dark" src="{{ app_url }}/static/images/logo-white.png" alt="spoo.me" width="22" height="22" style="display:none;max-height:0;overflow:hidden;width:22px;height:22px;border:0;" />
+                                                                                        <!--<![endif]-->
+                                                                                    </td>
+                                                                                    <td valign="middle">
+                                                                                        <span class="ink-primary" style="font-size:15px;font-weight:600;letter-spacing:-0.025em;color:#111113;line-height:22px;">spoo.me</span>
+                                                                                    </td>
+                                                                                </tr>
+                                                                            </tbody>
+                                                                        </table>
+                                                                    </a>
                                                                 </td>
-                                                                <td style="padding:0 8px">
-                                                                    <a href="https://spoo.me/discord"
-                                                                        style="color:#067df7;text-decoration-line:none"
-                                                                        target="_blank"><img alt="Discord"
-                                                                            src="https://new.email/static/emails/social/social-discord.png"
-                                                                            style="width:24px;height:24px;display:block;outline:none;border:none;text-decoration:none" /></a>
-                                                                </td>
-                                                                <td style="padding:0 8px">
-                                                                    <a href="https://x.com/spoo_me"
-                                                                        style="color:#067df7;text-decoration-line:none"
-                                                                        target="_blank"><img alt="X (Twitter)"
-                                                                            src="https://new.email/static/emails/social/social-x.png"
-                                                                            style="width:24px;height:24px;display:block;outline:none;border:none;text-decoration:none" /></a>
+                                                                <td align="right" valign="middle" style="padding-bottom:20px;">
+                                                                    {% block header_badge %}{% endblock %}
                                                                 </td>
                                                             </tr>
                                                         </tbody>
                                                     </table>
+
+                                                    {% block hero_icon %}{% endblock %}
+                                                    {% block content %}{% endblock %}
                                                 </td>
                                             </tr>
                                         </tbody>
                                     </table>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:12px;text-align:center;margin:0px;line-height:24px;margin-top:0px;margin-bottom:0px;margin-left:0px;margin-right:0px">
-                                        © 2026 spoo.me. All rights reserved.</p>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td align="center" class="email-footer-pad" style="padding:24px 16px 8px 16px;">
+                                    <table role="presentation" align="center" border="0" cellpadding="0" cellspacing="0" style="margin:0 auto 14px auto;">
+                                        <tbody>
+                                            <tr>
+                                                <td style="padding:0 5px;">
+                                                    <a href="https://github.com/spoo-me/spoo" target="_blank" aria-label="GitHub" class="social-pill" style="display:inline-block;width:32px;height:32px;line-height:30px;font-size:0;text-align:center;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:8px;text-decoration:none;">
+                                                        <img src="{{ app_url }}/static/images/email/social-github.png" alt="GitHub" width="16" height="16" style="display:inline-block;vertical-align:middle;width:16px;height:16px;border:0;" />
+                                                    </a>
+                                                </td>
+                                                <td style="padding:0 5px;">
+                                                    <a href="https://spoo.me/discord" target="_blank" aria-label="Discord" class="social-pill" style="display:inline-block;width:32px;height:32px;line-height:30px;font-size:0;text-align:center;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:8px;text-decoration:none;">
+                                                        <img src="{{ app_url }}/static/images/email/social-discord.png" alt="Discord" width="16" height="16" style="display:inline-block;vertical-align:middle;width:16px;height:16px;border:0;" />
+                                                    </a>
+                                                </td>
+                                                <td style="padding:0 5px;">
+                                                    <a href="https://x.com/spoo_me" target="_blank" aria-label="X" class="social-pill" style="display:inline-block;width:32px;height:32px;line-height:30px;font-size:0;text-align:center;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:8px;text-decoration:none;">
+                                                        <img src="{{ app_url }}/static/images/email/social-x.png" alt="X" width="15" height="15" style="display:inline-block;vertical-align:middle;width:15px;height:15px;border:0;" />
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <p class="ink-muted" style="margin:0 0 8px 0;font-size:13px;line-height:20px;color:#63636b;text-align:center;">
+                                        Need help? Contact us at <a href="mailto:support@spoo.me" class="link-accent" style="color:#7c3aed;text-decoration:none;" target="_blank">support@spoo.me</a>
+                                    </p>
+                                    <p class="ink-subtle" style="margin:0;font-size:12px;line-height:18px;color:#8c8c96;text-align:center;">
+                                        <a href="{{ app_url }}" class="ink-subtle" style="color:#8c8c96;text-decoration:none;" target="_blank">spoo.me</a>
+                                        <span style="padding:0 5px;">&middot;</span>
+                                        &copy; 2026 spoo.me. All rights reserved.
+                                    </p>
                                 </td>
                             </tr>
                         </tbody>
