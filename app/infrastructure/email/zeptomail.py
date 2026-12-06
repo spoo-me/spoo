@@ -28,7 +28,7 @@ _DEFAULT_TEMPLATE_DIR = os.path.join(
 def _format_utc(dt: datetime) -> str:
     """Human-readable UTC timestamp, e.g. ``August 26, 2026 at 14:03 UTC``.
 
-    Naive datetimes are treated as UTC — that is how Mongo hands them back.
+    Naive datetimes are treated as UTC, since that is how Mongo returns them.
     """
     if dt.tzinfo is not None:
         dt = dt.astimezone(timezone.utc)
@@ -122,22 +122,23 @@ class ZeptoMailProvider:
             otp_code=otp_code, user_name=user_name, app_url=self._app_url
         )
         text_body = (
-            f"Verify Your Email - spoo.me\n\n"
+            f"Verify your email - spoo.me\n\n"
             f"Hello{f' {user_name}' if user_name else ''},\n\n"
             f"Your verification code is: {otp_code}\n\n"
             f"This code expires in 10 minutes.\n\n"
-            f"© 2025 spoo.me. All rights reserved."
+            f"© 2026 spoo.me. All rights reserved."
         )
         return await self._send(email, user_name, subject, html_body, text_body)
 
     async def send_welcome_email(self, email: str, user_name: str | None) -> bool:
-        subject = "Welcome to spoo.me! 🎉"
+        subject = "Welcome to spoo.me"
         template = self._jinja.get_template("welcome.html")
         html_body = template.render(user_name=user_name, app_url=self._app_url)
         text_body = (
-            f"Welcome to spoo.me{f', {user_name}' if user_name else ''}!\n\n"
-            f"Get started: {self._app_url}/dashboard\n\n"
-            f"© 2025 spoo.me. All rights reserved."
+            f"Welcome to spoo.me{f', {user_name}' if user_name else ''}\n\n"
+            f"Your account is verified and ready.\n"
+            f"Open your dashboard: {self._app_url}/dashboard\n\n"
+            f"© 2026 spoo.me. All rights reserved."
         )
         return await self._send(email, user_name, subject, html_body, text_body)
 
@@ -160,7 +161,7 @@ class ZeptoMailProvider:
     ) -> bool:
         subject = "Your spoo.me account is scheduled for deletion"
         purge_date = _format_utc(purge_after)
-        # The one-shot cancel link — the only restore path for OAuth-only
+        # The one-shot cancel link is the only restore path for OAuth-only
         # accounts (no password to restore with at the login page).
         restore_url = (
             f"{self._app_url}/restore-account?token={restore_token}"
@@ -243,10 +244,10 @@ class ZeptoMailProvider:
             otp_code=otp_code, user_name=user_name, app_url=self._app_url
         )
         text_body = (
-            f"Reset Your Password - spoo.me\n\n"
+            f"Reset your password - spoo.me\n\n"
             f"Hello{f' {user_name}' if user_name else ''},\n\n"
             f"Your password reset code is: {otp_code}\n\n"
             f"This code expires in 10 minutes.\n\n"
-            f"© 2025 spoo.me. All rights reserved."
+            f"© 2026 spoo.me. All rights reserved."
         )
         return await self._send(email, user_name, subject, html_body, text_body)

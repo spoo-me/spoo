@@ -17,7 +17,7 @@ import asyncio
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import quote
 
 from bson import ObjectId
@@ -34,8 +34,13 @@ from app.errors import (
 )
 from app.infrastructure.logging import get_logger
 from app.repositories.billing_event_repository import BillingEventRepository
+from app.repositories.entitlement_event_repository import EntitlementEventRepository
 from app.repositories.subscription_repository import SubscriptionRepository
 from app.schemas.models.billing_event import BillingEventDoc, BillingEventOutcome
+from app.schemas.models.entitlement_event import (
+    EntitlementEventDoc,
+    EntitlementEventKind,
+)
 from app.schemas.models.subscription import (
     SubscriptionDoc,
     SubscriptionKind,
@@ -93,6 +98,23 @@ _LIVE_RECURRING = {
     SubscriptionStatus.CANCEL_AT_PERIOD_END,
 }
 _NOT_YET_APPLIED = {BillingEventOutcome.RECEIVED, BillingEventOutcome.FAILED}
+_WELCOME_PRIOR_STATUSES = {None, SubscriptionStatus.LAPSED}
+
+
+class BillingMailer(Protocol):
+    async def send_html(
+        self,
+        to_email: str,
+        subject: str,
+        template_name: str,
+        context: dict,
+        text_body: str,
+    ) -> bool: ...
+
+
+def _format_date(dt: datetime | None) -> str:
+    aware = as_aware_utc(dt)
+    return f"{aware:%B} {aware.day}, {aware.year}" if aware else ""
 
 
 class BillingService:
@@ -107,6 +129,8 @@ class BillingService:
         *,
         app_url: str,
         users: UserRepository | None = None,
+        entitlement_events: EntitlementEventRepository | None = None,
+        mailer: BillingMailer | None = None,
     ) -> None:
         self._provider = provider
         self._entitlements = entitlements
@@ -116,6 +140,8 @@ class BillingService:
         self._settings = settings
         self._app_url = app_url.rstrip("/")
         self._users = users
+        self._entitlement_events = entitlement_events
+        self._mailer = mailer
 
     # ── Checkout and portal ──────────────────────────────────────────────
 
@@ -564,7 +590,19 @@ class BillingService:
             ]
             if not events:
                 return BillingEventOutcome.IGNORED_NOOP, "no state change"
-            return await self._transition_all(user_id, events, event, fields)
+            outcome, detail, applied = await self._transition_all(
+                user_id, events, event, fields
+            )
+            if applied:
+                await self._notify_subscription_emails(
+                    user_id,
+                    applied,
+                    prior_status=status,
+                    ps=ps,
+                    sub=sub,
+                    event_id=event.event_id,
+                )
+            return outcome, detail
 
         return await self._with_user_lock(user_id, lock_key, _run)
 
@@ -632,12 +670,16 @@ class BillingService:
                 "founding_streak_ok": founding_now
                 or bool(ours and ours.founding_streak_ok),
             }
-            outcome = await self._transition_all(
+            outcome, detail, applied = await self._transition_all(
                 user_id, [SubscriptionEvent.GRANTED], event, fields
             )
-            if to_cancel and outcome[0] is BillingEventOutcome.APPLIED:
+            if to_cancel and outcome is BillingEventOutcome.APPLIED:
                 await self.schedule_pending_cancel(user_id, to_cancel)
-            return outcome
+            if SubscriptionEvent.GRANTED in applied and (
+                (ours.status if ours else None) in _WELCOME_PRIOR_STATUSES
+            ):
+                await self._send_welcome_pro(user_id)
+            return outcome, detail
 
         return await self._with_user_lock(user_id, lock_key, _run)
 
@@ -706,9 +748,10 @@ class BillingService:
                         user_id=str(user_id),
                         error=str(exc),
                     )
-            return await self._transition_all(
+            outcome, detail, _ = await self._transition_all(
                 user_id, [SubscriptionEvent.ENDED], event, fields
             )
+            return outcome, detail
 
         return await self._with_user_lock(user_id, lock_key, _run)
 
@@ -718,8 +761,8 @@ class BillingService:
         events: list[SubscriptionEvent],
         event: WebhookEvent,
         fields: dict[str, Any],
-    ) -> tuple[BillingEventOutcome, str | None]:
-        applied: list[str] = []
+    ) -> tuple[BillingEventOutcome, str | None, list[SubscriptionEvent]]:
+        applied: list[SubscriptionEvent] = []
         for sub_event in events:
             try:
                 await self._entitlements.transition(
@@ -737,11 +780,158 @@ class BillingService:
                     detail=str(exc),
                 )
                 if applied:
-                    return BillingEventOutcome.APPLIED, f"{','.join(applied)}; {exc}"
-                return BillingEventOutcome.IGNORED_STALE, str(exc)
-            applied.append(sub_event.value)
+                    names = ",".join(e.value for e in applied)
+                    return BillingEventOutcome.APPLIED, f"{names}; {exc}", applied
+                return BillingEventOutcome.IGNORED_STALE, str(exc), applied
+            applied.append(sub_event)
             fields = {}
-        return BillingEventOutcome.APPLIED, ",".join(applied)
+        return (
+            BillingEventOutcome.APPLIED,
+            ",".join(e.value for e in applied),
+            applied,
+        )
+
+    async def _notify_subscription_emails(
+        self,
+        user_id: ObjectId,
+        applied: list[SubscriptionEvent],
+        *,
+        prior_status: SubscriptionStatus | None,
+        ps: ProviderSubscription,
+        sub: SubscriptionDoc | None,
+        event_id: str,
+    ) -> None:
+        if (
+            SubscriptionEvent.GRANTED in applied
+            and prior_status in _WELCOME_PRIOR_STATUSES
+        ):
+            await self._send_welcome_pro(user_id)
+        if SubscriptionEvent.PAYMENT_FAILED in applied:
+            period_end = as_aware_utc(ps.current_period_end) or as_aware_utc(
+                sub.current_period_end if sub else None
+            )
+            key = str(period_end.date()) if period_end else event_id
+            await self._send_payment_failed(user_id, key)
+        if SubscriptionEvent.CANCEL_SCHEDULED in applied:
+            period_end = (
+                as_aware_utc(ps.scheduled_cancel_at)
+                or as_aware_utc(ps.current_period_end)
+                or as_aware_utc(sub.current_period_end if sub else None)
+            )
+            key = str(period_end.date()) if period_end else event_id
+            await self._send_plan_cancelled(user_id, key, period_end)
+
+    async def _send_welcome_pro(self, user_id: ObjectId) -> bool:
+        return await self._mail_once(
+            user_id,
+            "welcome_pro",
+            subject="Welcome to spoo.me Pro",
+            template="welcome_pro.html",
+            context={},
+            text=(
+                "Your spoo.me Pro plan is now active. Here is what is unlocked:\n"
+                "- Custom domains with automatic SSL\n"
+                "- Branded QR codes\n"
+                "- Custom social preview cards\n"
+                "- Geo, A/B, and scheduled routing\n"
+                "- Live click stream\n"
+                "- 2-year analytics history\n\n"
+                f"Connect a domain: {self._app_url}/dashboard/domains\n"
+                f"Pro welcome checklist: {self._app_url}/upgrade/welcome"
+            ),
+        )
+
+    async def _send_payment_failed(self, user_id: ObjectId, period_key: str) -> bool:
+        return await self._mail_once(
+            user_id,
+            f"payment_failed:{period_key}",
+            subject="Action needed: your spoo.me Pro renewal payment failed",
+            template="payment_failed.html",
+            context={},
+            text=(
+                "We were unable to process the renewal payment for your spoo.me Pro "
+                "subscription. Your links, custom domains, and analytics stay active "
+                "while Paddle retries the payment over the next few days.\n\n"
+                f"Update your payment method: {self._app_url}/dashboard/settings"
+            ),
+        )
+
+    async def _send_plan_cancelled(
+        self, user_id: ObjectId, period_key: str, period_end: datetime | None
+    ) -> bool:
+        period_end_date = _format_date(period_end)
+        until_clause = (
+            f"until {period_end_date}"
+            if period_end_date
+            else "until the end of your current billing period"
+        )
+        return await self._mail_once(
+            user_id,
+            f"cancel_scheduled:{period_key}",
+            subject="Your spoo.me Pro cancellation is scheduled",
+            template="plan_cancelled.html",
+            context={"period_end_date": period_end_date},
+            text=(
+                "Your recurring spoo.me Pro subscription is scheduled to cancel at "
+                f"the end of your billing period. You keep Pro access {until_clause}. "
+                "Nothing is deleted when your account moves back to Free.\n\n"
+                f"Manage billing settings: {self._app_url}/dashboard/settings"
+            ),
+        )
+
+    async def _mail_once(
+        self,
+        user_id: ObjectId,
+        period: str,
+        *,
+        subject: str,
+        template: str,
+        context: dict[str, Any],
+        text: str,
+    ) -> bool:
+        if self._mailer is None or self._users is None:
+            return False
+        kind = EntitlementEventKind.REMINDER_SENT
+        try:
+            if self._entitlement_events is not None and (
+                await self._entitlement_events.has_reminder(user_id, kind, period)
+            ):
+                return False
+            user = await self._users.find_by_id(user_id)
+            if user is None or not user.email:
+                return False
+            greeting = f"Hello {user.user_name}," if user.user_name else "Hello,"
+            full_text = f"{greeting}\n\n{text}\n\nSupport Team, spoo.me"
+            sent = await self._mailer.send_html(
+                user.email,
+                subject,
+                template,
+                {**context, "user_name": user.user_name},
+                full_text,
+            )
+            if not sent:
+                return False
+            if self._entitlement_events is not None:
+                await self._entitlement_events.append(
+                    EntitlementEventDoc(
+                        user_id=user_id,
+                        kind=kind,
+                        actor="billing",
+                        reason=subject,
+                        period=period,
+                        at=datetime.now(timezone.utc),
+                    )
+                )
+            return True
+        except Exception as exc:
+            log.warning(
+                "billing_mail_failed",
+                user_id=str(user_id),
+                period=period,
+                template=template,
+                error=str(exc),
+            )
+            return False
 
 
 async def schedule_pending_cancel(

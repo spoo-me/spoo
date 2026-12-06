@@ -1,33 +1,66 @@
 {% extends "base.html" %}
 
+{% block title %}Your account is back on Free - spoo.me{% endblock %}
 {% block preview %}Your spoo.me account is back on Free{% endblock %}
 
-{% block content %}<table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h1
-                                        style="color:rgb(227,235,242);font-size:24px;font-weight:700;text-align:center;margin-bottom:16px !important;margin:0px">
-                                        Your account is back on Free</h1>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        Hello,</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        Your Pro access ended on {{ lapsed_date }}. Every link and all of your analytics are still here. Pro-only settings stay saved and switch back on the moment you renew.</p>
-                                    {% if domains %}<p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        Links on {{ domains | join(", ") }} stopped resolving on {{ lapsed_date }}. The domain settings and their links stay saved.</p>{% endif %}
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px">
-                                        Renew here: <a href="{{ app_url }}/upgrade"
-                                            style="color:rgb(124,58,237);text-decoration-line:none"
-                                            target="_blank">{{ app_url }}/upgrade</a></p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin:0px;margin-top:16px">
-                                        Support Team, spoo.me</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>{% endblock %}
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-neutral" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/rotate-ccw.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Your account is back on Free
+</h1>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Hello,
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Your Pro access ended on {{ lapsed_date }}. Every link and all of your analytics are still here. Pro-only settings stay saved and switch back on the moment you renew.
+</p>
+
+{% if domains %}
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="surface-panel" style="border-collapse:separate;border-spacing:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td style="padding:16px 20px;">
+                <p class="ink-muted" style="margin:0 0 6px 0;font-size:12px;line-height:16px;font-weight:500;color:#63636b;">
+                    Paused custom domains
+                </p>
+                <p class="ink-primary" style="margin:0 0 8px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;line-height:20px;font-weight:500;color:#111113;">
+                    {{ domains | join(", ") }}
+                </p>
+                <p class="ink-muted" style="margin:0;font-size:13px;line-height:20px;color:#63636b;">
+                    Links on these domains stopped resolving on {{ lapsed_date }}. Your domain settings and their links stay saved.
+                </p>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endif %}
+
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td>
+                <a href="{{ app_url }}/upgrade" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">Renew Pro</span>
+                </a>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-muted" style="margin:0;font-size:14px;line-height:22px;color:#63636b;">
+    Support Team, spoo.me
+</p>
+{% endblock %}

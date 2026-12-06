@@ -1,44 +1,39 @@
 {% extends "base.html" %}
 
+{% block title %}Account deleted - spoo.me{% endblock %}
 {% block preview %}Your spoo.me account has been permanently deleted{% endblock %}
 
-{% block content %}<table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h1
-                                        style="color:rgb(227,235,242);font-size:24px;font-weight:700;text-align:center;margin-bottom:16px !important;margin:0px">
-                                        Account Deleted</h1>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        Hello,</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        Your spoo.me account has been permanently deleted, as requested. Your account
-                                        details, your short links, and all of their analytics data have been erased
-                                        from our systems.</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px;margin-top:0px;margin-left:0px;margin-right:0px">
-                                        Copies in our automated backups age out on their own within 15 days. There is
-                                        nothing more you need to do.</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:16px;margin:0px;margin-top:16px;margin-left:0px;margin-right:0px">
-                                        Thank you for using spoo.me. We're sorry to see you go, and you're welcome back
-                                        any time.</p>
-                                    <p
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin-bottom:0px;margin:0px;margin-top:16px;margin-left:0px;margin-right:0px">
-                                        Support Team, spoo.me</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>{% endblock %}
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-neutral" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/trash.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Account deleted
+</h1>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Hello,
+</p>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Your spoo.me account has been permanently deleted, as requested. Your account details, your short links, and all of their analytics data have been erased from our systems.
+</p>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Copies in our automated backups age out on their own within 15 days. There is nothing more you need to do.
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Thank you for using spoo.me. You are welcome back any time.
+</p>
+<p class="ink-muted" style="margin:0;font-size:14px;line-height:22px;color:#63636b;">
+    Support Team, spoo.me
+</p>
+{% endblock %}

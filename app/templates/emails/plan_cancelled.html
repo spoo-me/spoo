@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Your spoo.me Pro cancellation is scheduled{% endblock %}
+{% block preview %}{% if period_end_date %}Your spoo.me Pro plan stays active until {{ period_end_date }}. Nothing will be deleted.{% else %}Your spoo.me Pro cancellation is scheduled. Nothing will be deleted.{% endif %}{% endblock %}
+
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-neutral" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/calendar-clock.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Pro cancellation scheduled
+</h1>
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Hello{% if user_name %} {{ user_name }}{% endif %},
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Your recurring spoo.me Pro subscription has been set to cancel at the end of your current billing period.
+</p>
+
+{% if period_end_date %}
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="surface-panel" style="border-collapse:separate;border-spacing:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td style="padding:16px 20px;">
+                <p class="ink-muted" style="margin:0 0 4px 0;font-size:12px;line-height:16px;font-weight:500;color:#63636b;">
+                    Pro access continues until
+                </p>
+                <p class="ink-primary" style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:15px;line-height:22px;font-weight:500;color:#111113;">
+                    {{ period_end_date }}
+                </p>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endif %}
+
+<p class="ink-body" style="margin:0 0 16px 0;font-size:15px;line-height:24px;color:#27272a;">
+    You will keep full access to every Pro feature until then. When your account moves back to Free, nothing is deleted: your links, analytics, and saved settings remain intact.
+</p>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    If you change your mind before your term ends, you can undo the cancellation any time from your billing settings.
+</p>
+
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td>
+                <a href="{{ app_url }}/dashboard/settings" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">Manage billing settings</span>
+                </a>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-muted" style="margin:0;font-size:14px;line-height:22px;color:#63636b;">
+    Support Team, spoo.me
+</p>
+{% endblock %}

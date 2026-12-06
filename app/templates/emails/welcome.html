@@ -1,175 +1,95 @@
 {% extends "base.html" %}
 
-{% block preview %}Welcome to spoo.me - Your URL shortening journey starts here!{% endblock %}
+{% block title %}Welcome to spoo.me{% endblock %}
+{% block preview %}Your spoo.me account is ready. Create your first short link and track every click.{% endblock %}
 
-{% block content %}<table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:40px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h1
-                                        style="color:rgb(227,235,242);font-size:28px;font-weight:700;text-align:center;margin:0px;margin-bottom:24px !important">
-                                        🎉 Welcome to spoo.me, {{ user_name }}!</h1>
-                                    <p
-                                        style="color:rgb(156,163,175);font-size:16px;line-height:24px;margin:0px;text-align:center">
-                                        The modern URL shortener designed for developers, businesses, and power users
-                                        who demand more from their links.</p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h2
-                                        style="color:rgb(227,235,242);font-size:22px;font-weight:700;text-align:center;margin:0px;margin-bottom:24px !important">
-                                        What makes spoo.me different?</h2>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:16px">
-                        <tbody>
-                            <tr>
-                                <td style="background-color:rgb(30,28,28);border-radius:12px;padding:24px">
-                                    <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-                                        <tbody>
-                                            <tr>
-                                                <td style="vertical-align:top;padding-right:16px;width:24px">
-                                                    <img src="{{ app_url }}/static/images/Rocket.png" alt="Rocket" width="24" height="24" style="display:block;outline:none;border:none;text-decoration:none" />
-                                                </td>
-                                                <td>
-                                                    <h3
-                                                        style="color:rgb(227,235,242);font-size:20px;font-weight:600;margin:0px;margin-bottom:8px !important">
-                                                        Powerful Analytics</h3>
-                                                    <p
-                                                        style="color:rgb(156,163,175);font-size:14px;line-height:20px;margin:0px">
-                                                        Track clicks, locations, devices, and referrers with detailed
-                                                        insights into how your links perform.</p>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:16px">
-                        <tbody>
-                            <tr>
-                                <td style="background-color:rgb(30,28,28);border-radius:12px;padding:24px">
-                                    <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-                                        <tbody>
-                                            <tr>
-                                                <td style="vertical-align:top;padding-right:16px;width:24px">
-                                                    <img src="{{ app_url }}/static/images/Lightning.png" alt="Lightning" width="24" height="24" style="display:block;outline:none;border:none;text-decoration:none" />
-                                                </td>
-                                                <td>
-                                                    <h3
-                                                        style="color:rgb(227,235,242);font-size:20px;font-weight:600;margin:0px;margin-bottom:8px !important">
-                                                        Developer-Friendly API</h3>
-                                                    <p
-                                                        style="color:rgb(156,163,175);font-size:14px;line-height:20px;margin:0px">
-                                                        Integrate spoo.me into your applications with our comprehensive
-                                                        REST API and detailed documentation.</p>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:16px">
-                        <tbody>
-                            <tr>
-                                <td style="background-color:rgb(30,28,28);border-radius:12px;padding:24px">
-                                    <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-                                        <tbody>
-                                            <tr>
-                                                <td style="vertical-align:top;padding-right:16px;width:24px">
-                                                    <img src="{{ app_url }}/static/images/Shield.png" alt="Shield" width="24" height="24" style="display:block;outline:none;border:none;text-decoration:none" />
-                                                </td>
-                                                <td>
-                                                    <h3
-                                                        style="color:rgb(227,235,242);font-size:20px;font-weight:600;margin:0px;margin-bottom:8px !important">
-                                                        Enterprise Security</h3>
-                                                    <p
-                                                        style="color:rgb(156,163,175);font-size:14px;line-height:20px;margin:0px">
-                                                        Password protection, expiration dates, and private links keep
-                                                        your URLs secure and under your control.</p>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td style="background-color:rgb(30,28,28);border-radius:12px;padding:24px">
-                                    <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-                                        <tbody>
-                                            <tr>
-                                                <td style="vertical-align:top;padding-right:16px;width:24px">
-                                                    <img src="{{ app_url }}/static/images/Redo.png" alt="Redo" width="24" height="24" style="display:block;outline:none;border:none;text-decoration:none" />
-                                                </td>
-                                                <td>
-                                                    <h3
-                                                        style="color:rgb(227,235,242);font-size:20px;font-weight:600;margin:0px;margin-bottom:8px !important">
-                                                        Link Management</h3>
-                                                    <p
-                                                        style="color:rgb(156,163,175);font-size:14px;line-height:20px;margin:0px">
-                                                        Edit, update, or delete your shortened URLs anytime. Full
-                                                        control over your link portfolio in one place.</p>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="text-align:center;margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <a href="{{ app_url }}"
-                                        style="background-color:rgb(124,58,237);color:rgb(255,255,255);font-size:16px;font-weight:600;padding-top:14px;padding-bottom:14px;padding-left:32px;padding-right:32px;border-radius:8px;text-decoration-line:none;box-sizing:border-box;line-height:100%;text-decoration:none;display:inline-block;max-width:100%;mso-padding-alt:0px"
-                                        target="_blank"><span><!--[if mso]><i style="mso-font-width:533%;mso-text-raise:21" hidden>&#8202;&#8202;&#8202;</i><![endif]--></span><span
-                                            style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:10.5px">Start
-                                            Shortening
-                                            URLs</span><span><!--[if mso]><i style="mso-font-width:533%" hidden>&#8202;&#8202;&#8202;&#8203;</i><![endif]--></span></a>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"
-                        style="margin-bottom:32px">
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <h3
-                                        style="color:rgb(227,235,242);font-size:20px;font-weight:600;margin:0px;margin-bottom:16px !important">
-                                        Ready to get started?</h3>
-                                    <ol
-                                        style="color:rgb(227,235,242);font-size:16px;line-height:24px;margin:0px;padding-left:24px">
-                                        <li style="margin-bottom:8px">Create your first short link from the dashboard
-                                        </li>
-                                        <li style="margin-bottom:8px">Customize your link with a memorable alias</li>
-                                        <li style="margin-bottom:8px">Share it and watch the analytics roll in</li>
-                                        <li>Explore our API documentation for advanced features</li>
-                                    </ol>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>{% endblock %}
+{% block hero_icon %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <div class="icon-box-violet" style="width:40px;height:40px;line-height:38px;font-size:0;background-color:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;text-align:center;box-sizing:border-box;">
+                    <img src="{{ app_url }}/static/images/email/link.png" alt="" width="20" height="20" style="display:inline-block;vertical-align:middle;width:20px;height:20px;border:0;" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+{% endblock %}
+
+{% block content %}
+<h1 class="ink-primary" style="margin:0 0 14px 0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.02em;color:#111113;">
+    Welcome to spoo.me{% if user_name %}, {{ user_name }}{% endif %}
+</h1>
+<p class="ink-body" style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#27272a;">
+    Your account is verified and ready. Everything you need to shorten, manage, and measure your links is available in your dashboard.
+</p>
+
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="surface-panel" style="border-collapse:separate;border-spacing:0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:10px;margin-bottom:24px;">
+    <tbody>
+        <tr>
+            <td style="padding:4px 20px;">
+                <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+                    <tbody>
+                        {% set features = [
+                            ("chart-bar.png", "Click analytics", "Track clicks, countries, referrers, browsers, and devices across every link."),
+                            ("sliders.png", "Link controls", "Set custom aliases, passwords, click limits, and edit destinations any time."),
+                            ("code.png", "REST API and keys", "Create links and pull analytics programmatically using scoped API keys."),
+                            ("qr-code.png", "QR codes", "Generate downloadable QR codes for any short link straight from the dashboard.")
+                        ] %}
+                        {% for icon, title, desc in features %}
+                        <tr>
+                            <td{% if not loop.last %} class="row-border" style="padding:14px 0;border-bottom:1px solid #e4e4e7;"{% else %} style="padding:14px 0;"{% endif %}>
+                                <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+                                    <tbody>
+                                        <tr>
+                                            <td width="44" valign="top" style="width:44px;padding-top:1px;">
+                                                <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+                                                    <tbody>
+                                                        <tr>
+                                                            <td>
+                                                                <div class="icon-box-neutral" style="width:32px;height:32px;line-height:30px;font-size:0;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:8px;text-align:center;box-sizing:border-box;">
+                                                                    <img src="{{ app_url }}/static/images/email/{{ icon }}" alt="" width="16" height="16" style="display:inline-block;vertical-align:middle;width:16px;height:16px;border:0;" />
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </td>
+                                            <td valign="top">
+                                                <p class="ink-primary" style="margin:0 0 2px 0;font-size:14px;line-height:20px;font-weight:500;color:#111113;">
+                                                    {{ title }}
+                                                </p>
+                                                <p class="ink-muted" style="margin:0;font-size:13px;line-height:19px;color:#63636b;">
+                                                    {{ desc }}
+                                                </p>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+    <tbody>
+        <tr>
+            <td>
+                <a href="{{ app_url }}/dashboard" target="_blank" class="btn-primary" style="display:inline-block;background-color:#111113;border:1px solid #111113;color:#ffffff;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;padding:11px 18px;border-radius:8px;text-decoration:none;">
+                    <span style="color:#ffffff;">Open dashboard</span>
+                </a>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="ink-muted" style="margin:0;font-size:13px;line-height:20px;color:#63636b;">
+    Integrating with your app? Browse the API docs at <a href="{{ app_url }}/docs" class="link-accent" style="color:#7c3aed;text-decoration:none;" target="_blank">{{ app_url }}/docs</a>.
+</p>
+{% endblock %}
