@@ -883,9 +883,7 @@ class BillingService:
                 )
             )
         if SubscriptionEvent.CANCEL_SCHEDULED in applied:
-            key_end = as_aware_utc(after.current_period_end) or as_aware_utc(
-                ps.scheduled_cancel_at
-            )
+            key_end = as_aware_utc(after.current_period_end)
             display_end = as_aware_utc(ps.scheduled_cancel_at) or as_aware_utc(
                 after.current_period_end
             )
