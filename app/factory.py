@@ -81,9 +81,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     if settings.sentry.sentry_dsn:
         sentry_sdk.init(
             dsn=settings.sentry.sentry_dsn,
-            send_default_pii=settings.sentry.sentry_send_pii,
+            data_collection={"user_info": settings.sentry.sentry_send_pii},
             traces_sample_rate=settings.sentry.sentry_traces_sample_rate,
-            profiles_sample_rate=settings.sentry.sentry_profile_sample_rate,
+            profile_session_sample_rate=settings.sentry.sentry_profile_sample_rate,
+            profile_lifecycle="trace",
             release=settings.app_version if settings.app_version != "dev" else None,
             environment=settings.env,
         )
