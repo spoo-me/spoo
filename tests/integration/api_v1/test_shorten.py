@@ -698,6 +698,105 @@ class TestShortenGeoRules:
         flag_svc.require.assert_not_awaited()
 
 
+class TestShortenReuseExisting:
+    @staticmethod
+    def _post(user, mock_svc, body):
+        application = _build_test_app(
+            {get_current_user: lambda: user, get_url_service: lambda: mock_svc}
+        )
+        with TestClient(application) as client:
+            return client.post("/api/v1/shorten", json=body)
+
+    def test_match_returns_200_with_existing_link(self):
+        user = _make_user()
+        existing = _make_url_doc(alias="first1", owner_id=user.user_id)
+        mock_svc = AsyncMock()
+        mock_svc.find_reusable = AsyncMock(return_value=existing)
+
+        resp = self._post(
+            user, mock_svc, {"url": "https://example.com/long", "reuse_existing": True}
+        )
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["id"] == str(existing.id)
+        assert body["alias"] == "first1"
+        assert body["short_url"].endswith("/first1")
+        assert body["claim_token"] is None
+        mock_svc.create.assert_not_called()
+        assert mock_svc.find_reusable.await_args.args[1] == user.user_id
+        assert mock_svc.find_reusable.await_args.kwargs == {"domain": None}
+
+    def test_no_match_creates_and_returns_201(self):
+        user = _make_user()
+        created = _make_url_doc(alias="fresh1", owner_id=user.user_id)
+        mock_svc = AsyncMock()
+        mock_svc.find_reusable = AsyncMock(return_value=None)
+        mock_svc.create = AsyncMock(return_value=(created, None))
+
+        resp = self._post(
+            user, mock_svc, {"url": "https://example.com/long", "reuse_existing": True}
+        )
+
+        assert resp.status_code == 201
+        assert resp.json()["alias"] == "fresh1"
+        mock_svc.create.assert_awaited_once()
+
+    def test_flag_omitted_never_looks_up(self):
+        user = _make_user()
+        mock_svc = AsyncMock()
+        mock_svc.create = AsyncMock(
+            return_value=(_make_url_doc(owner_id=user.user_id), None)
+        )
+
+        resp = self._post(user, mock_svc, {"url": "https://example.com/long"})
+
+        assert resp.status_code == 201
+        mock_svc.find_reusable.assert_not_called()
+
+    def test_anonymous_returns_401(self):
+        mock_svc = AsyncMock()
+
+        resp = self._post(
+            None, mock_svc, {"url": "https://example.com/long", "reuse_existing": True}
+        )
+
+        assert resp.status_code == 401
+        mock_svc.find_reusable.assert_not_called()
+        mock_svc.create.assert_not_called()
+
+    def test_lookup_forwards_owned_custom_domain_to_service(self):
+        from app.dependencies import get_custom_domain_service
+
+        user = _make_user()
+        existing = _make_url_doc(alias="sale", owner_id=user.user_id)
+        mock_svc = AsyncMock()
+        mock_svc.find_reusable = AsyncMock(return_value=existing)
+        mock_cd_svc = AsyncMock()
+        mock_cd_svc.assert_owned_and_active = AsyncMock(return_value=None)
+        application = _build_test_app(
+            {
+                get_current_user: lambda: user,
+                get_url_service: lambda: mock_svc,
+                get_custom_domain_service: lambda: mock_cd_svc,
+            }
+        )
+        with TestClient(application) as client:
+            resp = client.post(
+                "/api/v1/shorten",
+                json={
+                    "url": "https://example.com/long",
+                    "domain": "links.acme.com",
+                    "reuse_existing": True,
+                },
+            )
+
+        assert resp.status_code == 200
+        assert resp.json()["short_url"] == "https://links.acme.com/sale"
+        mock_cd_svc.assert_owned_and_active.assert_awaited_once()
+        assert mock_svc.find_reusable.await_args.kwargs == {"domain": "links.acme.com"}
+
+
 class TestShortenClaimToken:
     def test_anonymous_shorten_returns_claim_token(self):
         url_doc = _make_url_doc()

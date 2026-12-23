@@ -84,6 +84,59 @@ class TestCreateUrlRequest:
         assert req.max_clicks == 100
 
 
+class TestCreateUrlRequestReuseExisting:
+    def test_defaults_false(self):
+        assert CreateUrlRequest(long_url="https://x.com").reuse_existing is False
+
+    def test_bare_request_is_bare(self):
+        req = CreateUrlRequest(
+            long_url="https://x.com", domain="links.acme.com", reuse_existing=True
+        )
+        assert req.is_bare is True
+
+    @pytest.mark.parametrize(
+        "option",
+        [
+            {"alias": "mylink"},
+            {"alias_type": "emoji"},
+            {"password": "secure@123"},
+            {"block_bots": True},
+            {"max_clicks": 5},
+            {"expire_after": 4102444800},
+            {"starts_at": 4102444800},
+            {"pre_start_url": "https://y.com/soon"},
+            {"private_stats": False},
+            {"geo_rules": {"IN": "https://y.com/in"}},
+            {"expired_redirect_url": "https://y.com/ended"},
+            {"tag_ids": ["665f0c2f9e7a4b1d2c3d4e5f"]},
+            {"ab_variants": [{"url": "https://y.com/b", "weight": 40}]},
+            {"meta_tags": {"title": "Hello"}},
+            {"qr_style": {}},
+        ],
+    )
+    def test_any_other_option_is_not_bare(self, option):
+        req = CreateUrlRequest.model_validate({"long_url": "https://x.com", **option})
+        assert req.is_bare is False
+
+    @pytest.mark.parametrize(
+        "option",
+        [{"geo_rules": {}}, {"tag_ids": []}, {"ab_variants": []}, {"alias": None}],
+    )
+    def test_empty_options_stay_bare(self, option):
+        req = CreateUrlRequest.model_validate({"long_url": "https://x.com", **option})
+        assert req.is_bare is True
+
+    def test_every_field_is_classified(self):
+        """A new create option must count against ``is_bare`` by default."""
+        from app.schemas.dto.requests.url import _NOT_LINK_OPTIONS
+
+        assert (
+            frozenset({"long_url", "domain", "alias_type", "reuse_existing"})
+            == _NOT_LINK_OPTIONS
+        )
+        assert set(CreateUrlRequest.model_fields) >= _NOT_LINK_OPTIONS
+
+
 class TestCreateUrlRequestExpiredRedirectUrl:
     def test_defaults_none(self):
         assert CreateUrlRequest(long_url="https://x.com").expired_redirect_url is None

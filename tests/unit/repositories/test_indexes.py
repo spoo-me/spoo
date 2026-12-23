@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from bson import ObjectId
 from pymongo.errors import CollectionInvalid, OperationFailure
 
 
@@ -89,6 +90,13 @@ class TestEnsureIndexes:
         ent_events_col.create_index.assert_any_await([("kind", 1), ("at", -1)])
         ent_events_col.create_index.assert_any_await(
             [("user_id", 1), ("kind", 1), ("period", 1)]
+        )
+        urls_v2_col.create_index.assert_any_await(
+            [("owner_id", 1), ("long_url", 1)],
+            name="owner_long_url",
+            partialFilterExpression={
+                "owner_id": {"$gt": ObjectId("000000000000000000000000")}
+            },
         )
         # Erasure sweep: partial — holds only PENDING_DELETION/ERASING docs.
         users_col.create_index.assert_any_await(

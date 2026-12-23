@@ -52,6 +52,41 @@ class TestUrlRepository:
         )
 
     @pytest.mark.asyncio
+    async def test_find_reusable_queries_oldest_plain_active_link(self):
+        col = make_collection()
+        cursor = col.find.return_value
+        cursor.to_list = AsyncMock(return_value=[_url_v2_doc()])
+
+        result = await self._repo(col).find_reusable(
+            USER_OID, DOMAIN, "https://example.com"
+        )
+
+        col.find.assert_called_once_with(
+            {
+                "owner_id": USER_OID,
+                "long_url": "https://example.com",
+                "domain": DOMAIN,
+                "status": "ACTIVE",
+                "block_bots": {"$ne": True},
+                "password": None,
+                "max_clicks": None,
+                "expire_after": None,
+                "starts_at": None,
+                "geo_rules": None,
+                "ab_variants": None,
+            }
+        )
+        cursor.sort.assert_called_once_with([("created_at", 1), ("_id", 1)])
+        cursor.limit.assert_called_once_with(1)
+        assert result is not None
+        assert result.alias == "abc1234"
+
+    @pytest.mark.asyncio
+    async def test_find_reusable_returns_none_on_miss(self):
+        result = await self._repo().find_reusable(USER_OID, DOMAIN, "https://x.com")
+        assert result is None
+
+    @pytest.mark.asyncio
     async def test_find_by_id_returns_model(self):
         col = make_collection()
         col.find_one = AsyncMock(return_value=_url_v2_doc())

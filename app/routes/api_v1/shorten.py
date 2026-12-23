@@ -1,7 +1,8 @@
 """
 POST /api/v1/shorten — create a shortened URL.
 
-Returns 201 on success with the URL details.
+Returns 201 on success with the URL details, or 200 when ``reuse_existing``
+matched a link the caller already owns.
 Auth is optional; API key users require `shorten:create` or `admin:all` scope.
 
 When ``domain`` is supplied the route layer asserts the caller owns an ACTIVE
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.dependencies import (
     SHORTEN_SCOPES,
@@ -52,7 +53,16 @@ _check_limit, _check_key = dynamic_limit(Limits.API_CHECK_AUTHED, Limits.API_CHE
 @router.post(
     "/shorten",
     status_code=201,
-    responses=AUTH_RESPONSES,
+    responses={
+        200: {
+            "description": (
+                "Existing link returned — `reuse_existing` matched one of "
+                "your links, nothing was created"
+            ),
+            "model": UrlResponse,
+        },
+        **AUTH_RESPONSES,
+    },
     openapi_extra=OPTIONAL_AUTH_SECURITY,
     operation_id="shortenUrl",
     summary="Create Shortened URL",
@@ -60,6 +70,7 @@ _check_limit, _check_key = dynamic_limit(Limits.API_CHECK_AUTHED, Limits.API_CHE
 @limiter.limit(_shorten_limit, key_func=_shorten_key)
 async def shorten_v1(
     request: Request,
+    response: Response,
     body: CreateUrlRequest,
     url_service: UrlSvc,
     tag_service: TagSvc,
@@ -83,8 +94,13 @@ async def shorten_v1(
     auto-generate an emoji code instead of an alphanumeric one. Stored
     and returned in canonical form (variation selectors stripped).
 
+    **Reusing a link**: set ``reuse_existing: true`` to get back the link
+    you already have for the same ``long_url`` (and ``domain``) instead of a
+    duplicate. The answer is then ``200`` rather than ``201``. Only plain
+    links are reused; see the field description for the exact rule.
+
     **Authentication**: Optional — higher rate limits when authenticated.
-    Required if ``domain`` is supplied.
+    Required if ``domain`` or ``reuse_existing`` is supplied.
 
     **API Key Scope**: `shorten:create` or `admin:all`
 
@@ -104,6 +120,7 @@ async def shorten_v1(
     - Cannot use A/B variants
     - Cannot set an expired-link fallback
     - Cannot use custom meta tags
+    - Cannot reuse an existing link
     """
     owner_id = user.user_id if user is not None else None
     client_ip = get_client_ip(request)
@@ -144,6 +161,9 @@ async def shorten_v1(
             raise AuthenticationError("Authentication required to schedule a link")
         await flag_svc.require(LINK_SCHEDULING_FLAG, user, entitlements=entitlements)
 
+    if body.reuse_existing and user is None:
+        raise AuthenticationError("Authentication required to set reuse_existing")
+
     if body.domain and body.domain != settings.system_default_domain:
         if user is None:
             raise AuthenticationError(
@@ -156,10 +176,19 @@ async def shorten_v1(
         base_url = settings.app_url
         scoped_domain = None
 
-    created_via = first_party_client(request.headers.get(CLIENT_TAG_HEADER))
-    doc, claim_token = await url_service.create(
-        body, owner_id, client_ip, domain=scoped_domain, created_via=created_via
+    claim_token: str | None = None
+    doc = (
+        await url_service.find_reusable(body, owner_id, domain=scoped_domain)
+        if body.reuse_existing and owner_id is not None
+        else None
     )
+    if doc is not None:
+        response.status_code = 200
+    else:
+        created_via = first_party_client(request.headers.get(CLIENT_TAG_HEADER))
+        doc, claim_token = await url_service.create(
+            body, owner_id, client_ip, domain=scoped_domain, created_via=created_via
+        )
     refs = (
         await tag_service.refs_by_id(owner_id, doc.tag_ids)
         if owner_id is not None and doc.tag_ids
