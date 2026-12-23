@@ -1013,6 +1013,38 @@ class UrlService:
             log.info("meta_tags_rejected", reason="blocked_destination")
             raise ValidationError("URL is blocked", field="long_url")
 
+    async def find_reusable(
+        self,
+        request: CreateUrlRequest,
+        owner_id: ObjectId,
+        *,
+        domain: str | None = None,
+    ) -> UrlV2Doc | None:
+        """The caller's existing plain link for ``request.long_url``, if the
+        request opted in with ``reuse_existing`` and asks for nothing else.
+
+        ``domain`` follows the ``create`` contract. None means the caller
+        should go on to ``create``.
+        """
+        if not request.reuse_existing or not request.is_bare:
+            return None
+        # A destination the gate now rejects falls through to create's error.
+        if await self._url_policy.check(request.long_url) is not None:
+            return None
+        target_domain = domain or self._system_default_domain
+        existing = await self._url_repo.find_reusable(
+            owner_id, target_domain, request.long_url
+        )
+        if existing is None or existing.effective_status != UrlStatus.ACTIVE:
+            return None
+        log.info(
+            "url_reused",
+            short_code=existing.alias,
+            user_id=str(owner_id),
+            domain=target_domain,
+        )
+        return existing
+
     async def create(
         self,
         request: CreateUrlRequest,

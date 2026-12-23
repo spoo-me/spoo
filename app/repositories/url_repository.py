@@ -107,6 +107,30 @@ def _host_samples(docs: list[dict]) -> list[tuple[str, str]]:
     return out
 
 
+# Matching ``None`` covers both null and absent in MongoDB.
+_REUSE_UNSET_FIELDS = (
+    "password",
+    "max_clicks",
+    "expire_after",
+    "starts_at",
+    "geo_rules",
+    "ab_variants",
+)
+
+
+def reusable_link_query(owner_id: ObjectId, domain: str, long_url: str) -> dict:
+    """Filter for the plain ACTIVE links ``find_reusable`` may hand back."""
+    query: dict = {
+        "owner_id": owner_id,
+        "long_url": long_url,
+        "domain": domain,
+        "status": UrlStatus.ACTIVE,
+        "block_bots": {"$ne": True},
+    }
+    query.update(dict.fromkeys(_REUSE_UNSET_FIELDS))
+    return query
+
+
 class UrlRepository(BaseRepository[UrlV2Doc]):
     async def find_by_alias(self, alias: str, domain: str) -> UrlV2Doc | None:
         """Find a URL by ``(alias, domain)``."""
@@ -138,6 +162,20 @@ class UrlRepository(BaseRepository[UrlV2Doc]):
         return await self._find_one(
             {"alias": alias, "domain": domain, "owner_id": owner_id}
         )
+
+    async def find_reusable(
+        self, owner_id: ObjectId, domain: str, long_url: str
+    ) -> UrlV2Doc | None:
+        """Oldest ACTIVE link of ``owner_id`` on ``domain`` that sends every
+        visitor straight to ``long_url``.
+
+        Links with a password, click limit, expiry, schedule, geo rules,
+        A/B variants or bot blocking never match: they gate or reroute
+        visitors, so handing one back would surprise the caller.
+        """
+        query = reusable_link_query(owner_id, domain, long_url)
+        docs = await self._find_many(query, sort=[("created_at", 1)], limit=1)
+        return docs[0] if docs else None
 
     async def insert(self, doc: dict) -> ObjectId:
         """Insert a new URL document. Returns the inserted _id."""

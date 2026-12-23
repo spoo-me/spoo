@@ -950,6 +950,92 @@ class TestUrlServiceCreate:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+class TestUrlServiceFindReusable:
+    def _svc(self):
+        url_repo, legacy_repo, emoji_repo, blocked_url_repo, url_cache = make_repos()
+        blocked_url_repo.get_patterns.return_value = []
+        svc = make_service(
+            url_repo, legacy_repo, emoji_repo, blocked_url_repo, url_cache
+        )
+        return svc, url_repo, blocked_url_repo
+
+    @staticmethod
+    def _req(**fields):
+        from app.schemas.dto.requests.url import CreateUrlRequest
+
+        return CreateUrlRequest(
+            long_url="https://example.com", reuse_existing=True, **fields
+        )
+
+    @pytest.mark.asyncio
+    async def test_returns_existing_link(self):
+        svc, url_repo, _ = self._svc()
+        existing = make_url_v2_doc()
+        url_repo.find_reusable.return_value = existing
+
+        result = await svc.find_reusable(self._req(), USER_OID)
+
+        assert result is existing
+        url_repo.find_reusable.assert_awaited_once_with(
+            USER_OID, SYSTEM_DEFAULT_DOMAIN, "https://example.com"
+        )
+        url_repo.insert.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_scopes_lookup_to_custom_domain(self):
+        svc, url_repo, _ = self._svc()
+        url_repo.find_reusable.return_value = None
+
+        result = await svc.find_reusable(self._req(), USER_OID, domain="links.acme.com")
+
+        assert result is None
+        url_repo.find_reusable.assert_awaited_once_with(
+            USER_OID, "links.acme.com", "https://example.com"
+        )
+
+    @pytest.mark.asyncio
+    async def test_flag_off_never_looks_up(self):
+        from app.schemas.dto.requests.url import CreateUrlRequest
+
+        svc, url_repo, _ = self._svc()
+
+        result = await svc.find_reusable(
+            CreateUrlRequest(long_url="https://example.com"), USER_OID
+        )
+
+        assert result is None
+        url_repo.find_reusable.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_request_with_other_options_never_looks_up(self):
+        svc, url_repo, _ = self._svc()
+
+        result = await svc.find_reusable(self._req(alias="mylink"), USER_OID)
+
+        assert result is None
+        url_repo.find_reusable.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_blocked_destination_falls_through_to_create(self):
+        svc, url_repo, blocked_url_repo = self._svc()
+        blocked_url_repo.get_patterns.return_value = [r"example\.com"]
+
+        result = await svc.find_reusable(self._req(), USER_OID)
+
+        assert result is None
+        url_repo.find_reusable.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_click_exhausted_link_is_not_reused(self):
+        """Guards the derived status: stored ACTIVE can lag the real state."""
+        svc, url_repo, _ = self._svc()
+        stale = make_url_v2_doc(max_clicks=1)
+        stale.total_clicks = 1
+        url_repo.find_reusable.return_value = stale
+
+        assert await svc.find_reusable(self._req(), USER_OID) is None
+
+
 class TestUrlServiceCreateEmojiAlias:
     """Emoji aliases through the v2 create path — policy + canonical storage."""
 
