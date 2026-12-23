@@ -765,7 +765,7 @@ class TestShortenReuseExisting:
         mock_svc.find_reusable.assert_not_called()
         mock_svc.create.assert_not_called()
 
-    def test_lookup_is_scoped_to_owned_custom_domain(self):
+    def test_lookup_forwards_owned_custom_domain_to_service(self):
         from app.dependencies import get_custom_domain_service
 
         user = _make_user()

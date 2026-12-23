@@ -76,7 +76,7 @@ class TestUrlRepository:
                 "ab_variants": None,
             }
         )
-        cursor.sort.assert_called_once_with([("created_at", 1)])
+        cursor.sort.assert_called_once_with([("created_at", 1), ("_id", 1)])
         cursor.limit.assert_called_once_with(1)
         assert result is not None
         assert result.alias == "abc1234"

@@ -46,6 +46,15 @@ async def test_returns_the_oldest_matching_link(real_db):
     assert found.id == oldest
 
 
+async def test_equal_timestamps_resolve_to_the_lowest_id(real_db):
+    ids = [await _insert(real_db, f"tie{n}") for n in range(5)]
+
+    found = await _find(real_db)
+
+    assert found is not None
+    assert found.id == min(ids)
+
+
 async def test_matches_explicit_nulls_and_absent_fields_alike(real_db):
     """The create path writes unset options as null; older docs lack them."""
     await _insert(
@@ -100,7 +109,7 @@ async def test_lookup_is_served_by_the_partial_index(real_db):
     plan = (
         await real_db["urlsV2"]
         .find(reusable_link_query(OWNER, "spoo.me", LONG_URL))
-        .sort([("created_at", 1)])
+        .sort([("created_at", 1), ("_id", 1)])
         .limit(1)
         .explain()
     )

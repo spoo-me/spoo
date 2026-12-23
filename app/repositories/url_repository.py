@@ -166,15 +166,18 @@ class UrlRepository(BaseRepository[UrlV2Doc]):
     async def find_reusable(
         self, owner_id: ObjectId, domain: str, long_url: str
     ) -> UrlV2Doc | None:
-        """Oldest ACTIVE link of ``owner_id`` on ``domain`` that sends every
-        visitor straight to ``long_url``.
+        """Oldest ACTIVE link of ``owner_id`` on ``domain`` that redirects
+        every visitor straight to ``long_url``; ``_id`` breaks timestamp ties.
 
         Links with a password, click limit, expiry, schedule, geo rules,
         A/B variants or bot blocking never match: they gate or reroute
-        visitors, so handing one back would surprise the caller.
+        visitors, so handing one back would surprise the caller. Cosmetic
+        settings (tags, QR style, a custom preview) do not block reuse.
         """
         query = reusable_link_query(owner_id, domain, long_url)
-        docs = await self._find_many(query, sort=[("created_at", 1)], limit=1)
+        docs = await self._find_many(
+            query, sort=[("created_at", 1), ("_id", 1)], limit=1
+        )
         return docs[0] if docs else None
 
     async def insert(self, doc: dict) -> ObjectId:
