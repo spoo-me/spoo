@@ -104,7 +104,7 @@ spoo/
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.11+
 - [uv](https://docs.astral.sh/uv/) package manager
 - Docker and Docker Compose (recommended) or local MongoDB + Redis
 

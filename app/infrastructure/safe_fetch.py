@@ -224,8 +224,7 @@ async def fetch_public(
                 ):
                     raise FetchHardError("content-length over cap")
 
-                # wait_for (not asyncio.timeout — 3.10 support) is the
-                # wall-clock ceiling a slow-drip server can't evade.
+                # wait_for is the wall-clock ceiling a slow-drip server can't evade.
                 try:
                     buf = await asyncio.wait_for(
                         _read_body(resp, max_bytes, truncate_over_cap, stop_after),

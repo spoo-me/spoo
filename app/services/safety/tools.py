@@ -211,7 +211,6 @@ async def resolve_chain_impl(url: str) -> str:
             else:
                 lines.append(f"stopped: exceeded {_MAX_HOPS} hops")
 
-    # wait_for, not asyncio.timeout: 3.10 support (see safe_fetch).
     try:
         await asyncio.wait_for(_walk(), timeout=_CHAIN_TIMEOUT)
     except (asyncio.TimeoutError, TimeoutError):

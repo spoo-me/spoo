@@ -66,7 +66,6 @@ async def resolve_terminal_url(url: str) -> str | None:
                 return current
         return None
 
-    # wait_for, not asyncio.timeout: 3.10 support (see safe_fetch).
     try:
         return await asyncio.wait_for(_walk(), timeout=_TOTAL_TIMEOUT)
     except (asyncio.TimeoutError, TimeoutError):
