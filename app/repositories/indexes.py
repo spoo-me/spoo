@@ -10,6 +10,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import CollectionInvalid, OperationFailure
 
 from app.infrastructure.logging import get_logger
+from app.schemas.models.base import ANONYMOUS_OWNER_ID
 
 log = get_logger(__name__)
 
@@ -81,6 +82,13 @@ async def ensure_indexes(
     await urls_v2_col.create_index([("owner_id", 1)])
     await urls_v2_col.create_index([("owner_id", 1), ("created_at", -1)])
     await urls_v2_col.create_index([("owner_id", 1), ("tag_ids", 1)])
+    # reuse_existing lookup on POST /shorten. Partial: anonymous links can
+    # never be reused, and they would only bloat it with long URLs.
+    await urls_v2_col.create_index(
+        [("owner_id", 1), ("long_url", 1)],
+        name="owner_long_url",
+        partialFilterExpression={"owner_id": {"$gt": ANONYMOUS_OWNER_ID}},
+    )
     await urls_v2_col.create_index([("total_clicks", -1)])
     await urls_v2_col.create_index([("last_click", -1)])
     await urls_v2_col.create_index([("meta_tags.image", 1)], sparse=True)

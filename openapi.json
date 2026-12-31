@@ -1872,7 +1872,7 @@
           "URL Shortening"
         ],
         "summary": "Create Shortened URL",
-        "description": "Create a new shortened URL.\n\nCreate a shortened URL with optional customization including password\nprotection, expiration, click limits, and bot blocking. Authenticated\nusers may target an owned, ACTIVE custom domain via the ``domain`` field.\n\n**Emoji aliases**: ``alias`` also accepts an emoji-only short code\n(e.g. ``\ud83d\ude80\ud83d\udd25``) \u2014 1-15 fully-qualified emoji; ZWJ sequences, flags,\nkeycaps, and text-style symbols are rejected (they render or copy\ninconsistently across platforms). Set ``alias_type: \"emoji\"`` to\nauto-generate an emoji code instead of an alphanumeric one. Stored\nand returned in canonical form (variation selectors stripped).\n\n**Authentication**: Optional \u2014 higher rate limits when authenticated.\nRequired if ``domain`` is supplied.\n\n**API Key Scope**: `shorten:create` or `admin:all`\n\n**Rate Limits**:\n\n- Authenticated: 60/min, 5,000/day\n- Anonymous: 20/min, 1,000/day\n\n**Anonymous Usage Consequences**:\n\n- Lower rate limits\n- Cannot manage or view URLs later\n- Cannot use private stats\n- URLs not linked to any account\n- Cannot use custom domains\n- Cannot use geo targeting\n- Cannot use A/B variants\n- Cannot set an expired-link fallback\n- Cannot use custom meta tags",
+        "description": "Create a new shortened URL.\n\nCreate a shortened URL with optional customization including password\nprotection, expiration, click limits, and bot blocking. Authenticated\nusers may target an owned, ACTIVE custom domain via the ``domain`` field.\n\n**Emoji aliases**: ``alias`` also accepts an emoji-only short code\n(e.g. ``\ud83d\ude80\ud83d\udd25``) \u2014 1-15 fully-qualified emoji; ZWJ sequences, flags,\nkeycaps, and text-style symbols are rejected (they render or copy\ninconsistently across platforms). Set ``alias_type: \"emoji\"`` to\nauto-generate an emoji code instead of an alphanumeric one. Stored\nand returned in canonical form (variation selectors stripped).\n\n**Reusing a link**: set ``reuse_existing: true`` to get back the link\nyou already have for the same ``long_url`` (and ``domain``) instead of a\nduplicate. The answer is then ``200`` rather than ``201``. Only plain\nlinks are reused; see the field description for the exact rule.\n\n**Authentication**: Optional \u2014 higher rate limits when authenticated.\nRequired if ``domain`` or ``reuse_existing`` is supplied.\n\n**API Key Scope**: `shorten:create` or `admin:all`\n\n**Rate Limits**:\n\n- Authenticated: 60/min, 5,000/day\n- Anonymous: 20/min, 1,000/day\n\n**Anonymous Usage Consequences**:\n\n- Lower rate limits\n- Cannot manage or view URLs later\n- Cannot use private stats\n- URLs not linked to any account\n- Cannot use custom domains\n- Cannot use geo targeting\n- Cannot use A/B variants\n- Cannot set an expired-link fallback\n- Cannot use custom meta tags\n- Cannot reuse an existing link",
         "operationId": "shortenUrl",
         "requestBody": {
           "content": {
@@ -1887,6 +1887,16 @@
         "responses": {
           "201": {
             "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Existing link returned \u2014 `reuse_existing` matched one of your links, nothing was created",
             "content": {
               "application/json": {
                 "schema": {
@@ -15053,6 +15063,12 @@
               }
             ],
             "description": "How this link's QR code looks, overriding the account's QR style. On update, pass `null` to go back to the account style."
+          },
+          "reuse_existing": {
+            "type": "boolean",
+            "title": "Reuse Existing",
+            "description": "Return your existing short link for this exact `long_url` instead of creating a duplicate (answers 200 instead of 201). Matches your oldest ACTIVE link on the same domain that has no password, click limit, expiry, schedule, geo rules, A/B variants or bot blocking. A new link is created when nothing matches, or when this request sets any other option (`alias`, `password`, `tag_ids`, \u2026). Requires authentication.",
+            "default": false
           }
         },
         "type": "object",

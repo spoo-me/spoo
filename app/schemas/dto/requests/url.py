@@ -262,6 +262,20 @@ _META_TAGS_FIELD_DESC = (
 )
 
 
+_REUSE_EXISTING_FIELD_DESC = (
+    "Return your existing short link for this exact `long_url` instead of "
+    "creating a duplicate (answers 200 instead of 201). Matches your oldest "
+    "ACTIVE link on the same domain that has no password, click limit, "
+    "expiry, schedule, geo rules, A/B variants or bot blocking. A new link is created when "
+    "nothing matches, or when this request sets any other option (`alias`, "
+    "`password`, `tag_ids`, …). Requires authentication."
+)
+
+_NOT_LINK_OPTIONS = frozenset({"long_url", "domain", "alias_type", "reuse_existing"})
+
+_UNSET_VALUES = (None, "", [], {})
+
+
 class CreateUrlRequest(RequestBase):
     """Request body for creating a new shortened URL.
 
@@ -382,6 +396,19 @@ class CreateUrlRequest(RequestBase):
             "On update, pass `null` to go back to the account style."
         ),
     )
+    reuse_existing: bool = Field(
+        default=False,
+        description=_REUSE_EXISTING_FIELD_DESC,
+    )
+
+    @property
+    def is_bare(self) -> bool:
+        """True when the request customises nothing beyond destination and domain."""
+        return self.alias_type == "alphanumeric" and all(
+            getattr(self, name) in _UNSET_VALUES
+            for name in type(self).model_fields
+            if name not in _NOT_LINK_OPTIONS
+        )
 
     @field_validator("alias")
     @classmethod
