@@ -200,7 +200,7 @@ db.feature_flags.insertOne({ name: "geo_targeting", enabled: true, rollout_type:
 
 The flag names are `custom_domains`, `geo_targeting`, `ab_testing`, `link_scheduling`, `expired_fallback`, `custom_meta_tags`, and `webhooks`. Webhooks also need `WEBHOOKS_ENABLED=true`, and custom domains need `CUSTOM_DOMAINS_ENABLED=true` plus a Cloudflare for SaaS zone (`CUSTOM_DOMAINS_CF_*`).
 
-To run without Docker, you need Python 3.10+, [uv](https://docs.astral.sh/uv/), and a MongoDB and Redis you can reach:
+To run without Docker, you need Python 3.11+, [uv](https://docs.astral.sh/uv/), and a MongoDB and Redis you can reach:
 
 ```bash
 uv sync

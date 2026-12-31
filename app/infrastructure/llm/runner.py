@@ -131,7 +131,6 @@ class LlmTaskRunner:
         timeout = task.run_timeout_seconds or self._settings.run_timeout_seconds
         started = time.perf_counter()
         try:
-            # wait_for, not asyncio.timeout: 3.10 support (see safe_fetch).
             result = await asyncio.wait_for(
                 self._agent(task).run(prompt, usage_limits=limits), timeout=timeout
             )
