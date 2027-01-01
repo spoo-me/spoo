@@ -11,9 +11,9 @@ import time
 import uuid
 
 import structlog
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.infrastructure.logging import get_logger, hash_ip
 from app.shared.client_tag import parse_client_tag
@@ -76,10 +76,15 @@ def _generate_request_id() -> str:
     return f"req_{uuid.uuid4().hex[:12]}"
 
 
-class RequestLoggingMiddleware(BaseHTTPMiddleware):
-    async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
+class RequestLoggingMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        request = Request(scope)
         request_id = _generate_request_id()
         start = time.perf_counter()
         path = request.url.path
@@ -123,33 +128,33 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             accept_language=accept_language[:50] or None,
         )
 
-        response = await call_next(request)
+        async def send_wrapper(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["X-Request-ID"] = request_id
+                if path not in _SKIP_PATHS:
+                    self._log_completed(request, message["status"], headers, start)
+            await send(message)
 
+        await self.app(scope, receive, send_wrapper)
+
+    @staticmethod
+    def _log_completed(
+        request: Request, status: int, headers: MutableHeaders, start: float
+    ) -> None:
         duration_ms = int((time.perf_counter() - start) * 1000)
-        response.headers["X-Request-ID"] = request_id
-
-        if path not in _SKIP_PATHS:
-            status = response.status_code
-            log_fn = (
-                log.error
-                if status >= 500
-                else (log.warning if status >= 400 else log.info)
-            )
-            # Identity resolved by the auth dependency. It arrives via
-            # request.state because contextvars bound inside the handler's
-            # task don't propagate back to this dispatch context. Absent
-            # for anonymous requests and for requests rejected before auth
-            # runs (e.g. rate-limited 429s).
-            auth_ctx = getattr(request.state, "auth_ctx", None) or {}
-            log_fn(
-                "request_completed",
-                status_code=status,
-                duration_ms=duration_ms,
-                content_length=response.headers.get("content-length"),
-                content_type=response.headers.get("content-type"),
-                cache_status=response.headers.get("cf-cache-status"),
-                slow=duration_ms > 500,
-                **auth_ctx,
-            )
-
-        return response
+        log_fn = (
+            log.error if status >= 500 else (log.warning if status >= 400 else log.info)
+        )
+        # Absent for anonymous requests and those rejected before auth runs.
+        auth_ctx = getattr(request.state, "auth_ctx", None) or {}
+        log_fn(
+            "request_completed",
+            status_code=status,
+            duration_ms=duration_ms,
+            content_length=headers.get("content-length"),
+            content_type=headers.get("content-type"),
+            cache_status=headers.get("cf-cache-status"),
+            slow=duration_ms > 500,
+            **auth_ctx,
+        )
