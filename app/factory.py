@@ -33,6 +33,7 @@ from app.infrastructure.queue_redis import connect_queue_redis
 from app.infrastructure.templates import configure_template_globals, templates
 from app.middleware.entitlements import EntitlementsVersionMiddleware
 from app.middleware.error_handler import register_error_handlers
+from app.middleware.flood_guard import FloodGuardMiddleware
 from app.middleware.logging import RequestLoggingMiddleware
 from app.middleware.openapi import (
     API_CONTACT,
@@ -339,6 +340,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     # 8. Entitlement version header on authenticated responses; reads the
     #    version the Entitled dependency stored, or one cache lookup.
     app.add_middleware(EntitlementsVersionMiddleware)
+    # 9. Flood guard: outermost, so a rejected request costs almost nothing
+    app.add_middleware(FloodGuardMiddleware)
 
     # ── Error handlers + rate limiter ────────────────────────────────────
     app.state.limiter = limiter
