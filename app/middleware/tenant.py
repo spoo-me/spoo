@@ -33,12 +33,13 @@ from __future__ import annotations
 import re
 
 from fastapi import Request
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import MutableHeaders
 from starlette.responses import (
     PlainTextResponse,
     RedirectResponse,
     Response,
 )
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.infrastructure.logging import get_logger
 from app.infrastructure.templates import templates
@@ -160,7 +161,7 @@ def _is_allowed_on_custom_tenant(path: str, method: str) -> bool:
     return False
 
 
-class TenantMiddleware(BaseHTTPMiddleware):
+class TenantMiddleware:
     """Populates request.state.tenant from the request Host header.
 
     On custom tenants additionally enforces the allowlist routing policy
@@ -168,28 +169,51 @@ class TenantMiddleware(BaseHTTPMiddleware):
     every response.
     """
 
-    async def dispatch(self, request: Request, call_next) -> Response:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        request = Request(scope, receive)
         resolver: TenantResolver | None = getattr(
             request.app.state, "tenant_resolver", None
         )
         if resolver is None:
-            return await call_next(request)
+            return await self.app(scope, receive, send)
 
         host = normalise_host(request.headers.get("host", ""))
         if not host or host in _LOOPBACK_HOSTS:
             request.state.tenant = None
-            return await call_next(request)
+            return await self.app(scope, receive, send)
 
         tenant: TenantInfo | None = await resolver.resolve(host)
         request.state.tenant = tenant
 
+        if tenant is not None and tenant.is_system_default:
+            return await self.app(scope, receive, send)
+
         if tenant is None:
             log.info("tenant_unknown_host", host=host)
-            return _tenant_not_found(request, tenant=None)
+            response = _tenant_not_found(request, tenant=None)
+        else:
+            response = self._custom_tenant_response(request, tenant, host)
+        if response is not None:
+            return await response(scope, receive, send)
 
-        if tenant.is_system_default:
-            return await call_next(request)
+        async def send_wrapper(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["X-Robots-Tag"] = _NOINDEX_HEADER
+            await send(message)
 
+        await self.app(scope, receive, send_wrapper)
+
+    @staticmethod
+    def _custom_tenant_response(
+        request: Request, tenant: TenantInfo, host: str
+    ) -> Response | None:
+        """Answer a custom-tenant request here, or None to let the router."""
         path = request.url.path
         # Routing config only takes effect on ACTIVE tenants. PENDING /
         # SUSPENDED / REVOKED domains behave like the PR4 baseline (404 /
@@ -249,6 +273,4 @@ class TenantMiddleware(BaseHTTPMiddleware):
             )
             return _tenant_not_found(request, tenant=tenant)
 
-        response = await call_next(request)
-        response.headers["X-Robots-Tag"] = _NOINDEX_HEADER
-        return response
+        return None
